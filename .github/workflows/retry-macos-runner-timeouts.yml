@@ -17,9 +17,19 @@ name: Retry macOS runner timeouts
 # failure must stay red and visible, not get silently retried away. This only
 # re-runs a failed workflow run when at least one of its jobs matches the
 # exact runner-timeout signature - conclusion "cancelled", no steps recorded,
-# and a macos-latest (or other macOS) label - and only on the run's first
-# attempt (run_attempt 1), so a run that fails the SAME way twice in a row
-# stops here and is left for a human rather than retried forever.
+# and a macos-latest (or other macOS) label.
+#
+# Cap is 5 retries (6 attempts total) - macos-latest capacity has proven
+# unreliable enough (PR #735, 2026-11-30/12-01: timed out on attempt 1 AND
+# attempt 2, still queued with no runner acquired on a manual attempt 3) that
+# one retry wasn't enough. A run that still fails the same way after 5
+# retries stops here and is left for a human instead of retried forever.
+#
+# Each retry waits RETRY_DELAY_SECONDS * run_attempt before firing (3 min,
+# 6 min, 9 min, 12 min, 15 min) rather than a flat delay: the count alone
+# didn't fix it in PR #735 (back-to-back attempts hit the same momentarily-
+# starved runner pool), so later retries wait longer to give capacity more
+# time to actually recover instead of just queuing again immediately.
 
 on:
   workflow_run:
@@ -77,6 +87,10 @@ jobs:
   retry:
     runs-on: ubuntu-latest
     if: github.event.workflow_run.conclusion == 'failure'
+    env:
+      # 6 total attempts = 1 original + 5 retries.
+      MAX_ATTEMPTS: 6
+      RETRY_DELAY_SECONDS: 180
     steps:
       - name: Re-run if (and only if) this failed on the macOS runner-timeout signature
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9
@@ -84,9 +98,11 @@ jobs:
           script: |
             const { owner, repo } = context.repo;
             const run = context.payload.workflow_run;
+            const maxAttempts = Number(process.env.MAX_ATTEMPTS);
+            const delaySeconds = Number(process.env.RETRY_DELAY_SECONDS);
 
-            if (run.run_attempt >= 2) {
-              core.info(`Run ${run.id} (${run.name}) is already on attempt ${run.run_attempt}; not retrying again (cap is one retry).`);
+            if (run.run_attempt >= maxAttempts) {
+              core.info(`Run ${run.id} (${run.name}) is already on attempt ${run.run_attempt}; not retrying again (cap is ${maxAttempts - 1} retries).`);
               return;
             }
 
@@ -106,5 +122,9 @@ jobs:
               return;
             }
 
-            core.info(`Run ${run.id} (${run.name}): ${timedOut.length} job(s) matched the macOS runner-timeout signature (${timedOut.map((j) => j.name).join(", ")}). Re-running failed jobs.`);
+            const wait = delaySeconds * run.run_attempt;
+            core.info(`Run ${run.id} (${run.name}): ${timedOut.length} job(s) matched the macOS runner-timeout signature (${timedOut.map((j) => j.name).join(", ")}). Waiting ${wait}s (attempt ${run.run_attempt}) before re-running so this attempt doesn't hit the exact same starved runner pool.`);
+            await new Promise((resolve) => setTimeout(resolve, wait * 1000));
+
+            core.info(`Re-running failed jobs for run ${run.id} (attempt ${run.run_attempt} -> ${run.run_attempt + 1}).`);
             await github.rest.actions.reRunWorkflowFailedJobs({ owner, repo, run_id: run.id });

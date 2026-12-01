@@ -157,11 +157,15 @@ sit red until someone notices. It watches the **same** `workflows:` trigger list
 sample-workflow runs on `main`, which saw the same signature on 2026-11-16) and, on each
 `completed` event with `conclusion: "failure"`, inspects that run's jobs via
 `actions/github-script`. It calls `reRunWorkflowFailedJobs` **only if** at least one job
-matches the exact signature — `cancelled` + zero steps + a `macos` runner label — and only
-on the run's first attempt (`run_attempt == 1`), so a run that fails the same way twice in
-a row is left alone for a human instead of retried forever. A genuine test failure (any
-job with an actual failed step) is never touched. **Adding a language → add its
-`"<Lang> Test"` line to this trigger list too**, alongside `merge_gate.yml`'s (see the
+matches the exact signature — `cancelled` + zero steps + a `macos` runner label — up to
+**5 retries (6 attempts total)**, each waiting `RETRY_DELAY_SECONDS * run_attempt` first
+(3/6/9/12/15 min) so back-to-back attempts don't hit the same momentarily-starved runner
+pool — a single flat-rate retry wasn't enough on PR #735 (2026-11-30/12-01: attempts 1 and
+2 both timed out, and a manual attempt 3 sat queued with no runner acquired). A run that
+still fails the same way after 5 retries is left alone for a human instead of retried
+forever. A genuine test failure (any job with an actual failed step) is never touched.
+**Adding a language → add its `"<Lang> Test"` line to this trigger list too**, alongside
+`merge_gate.yml`'s (see the
 Adding-a-New-Language checklist).
 
 ## Architecture
