@@ -1,0 +1,106 @@
+name: Unstick queued jobs
+
+# Why this exists:
+# retry-macos-runner-timeouts.yml is reactive: it only fires after a run
+# COMPLETES, which for a job GitHub never assigns a runner to means waiting
+# for GitHub's own ~15-25 minute auto-cancellation first. That is too slow -
+# a PR can sit "in progress" for 20+ minutes with a job doing nothing before
+# anything reacts (PR #735, 2026-12-01: three macOS jobs sat "queued" for
+# 25+ minutes with zero steps started).
+#
+# This polls every 5 minutes (the shortest interval GitHub schedules
+# support) for any job that is CURRENTLY queued, has zero steps started, and
+# has been queued longer than STUCK_MINUTES - i.e. a job that simply is not
+# progressing - and forces an immediate cancel + retry instead of waiting for
+# GitHub's own timeout.
+#
+# Safety / tradeoff: a job that has already started running steps is NEVER
+# touched - only genuinely stuck-in-queue jobs are retried, so a real test
+# failure is never masked. GitHub has no "cancel one job" API, only
+# "cancel the whole run", so cancelling a stuck job also cancels any
+# still-in-progress sibling jobs in the same run (e.g. a healthy
+# windows-latest leg running alongside a stuck macos-latest one) - those
+# siblings get re-queued too by the same reRunWorkflowFailedJobs call, which
+# costs a little redundant CI time but is cheap next to a PR sitting red for
+# 20+ minutes. Shares the 6-attempt cap with retry-macos-runner-timeouts.yml
+# (both read run_attempt off the same run).
+
+on:
+  schedule:
+    - cron: '*/5 * * * *'
+  workflow_dispatch:
+
+permissions:
+  actions: write
+
+concurrency:
+  group: unstick-queued-jobs
+  cancel-in-progress: false
+
+jobs:
+  unstick:
+    runs-on: ubuntu-latest
+    env:
+      STUCK_MINUTES: 5
+      # 6 total attempts = 1 original + 5 retries (same cap as
+      # retry-macos-runner-timeouts.yml).
+      MAX_ATTEMPTS: 6
+    steps:
+      - name: Find and retry jobs that are not progressing
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9
+        with:
+          script: |
+            const { owner, repo } = context.repo;
+            const stuckMs = Number(process.env.STUCK_MINUTES) * 60 * 1000;
+            const maxAttempts = Number(process.env.MAX_ATTEMPTS);
+            const now = Date.now();
+
+            const seenRunIds = new Set();
+
+            for (const status of ["queued", "in_progress"]) {
+              const runs = await github.paginate(github.rest.actions.listWorkflowRunsForRepo, {
+                owner, repo, status, per_page: 100,
+              });
+
+              for (const run of runs) {
+                if (seenRunIds.has(run.id)) continue;
+                seenRunIds.add(run.id);
+
+                if (run.run_attempt >= maxAttempts) continue;
+
+                const jobs = await github.paginate(
+                  github.rest.actions.listJobsForWorkflowRunAttempt,
+                  { owner, repo, run_id: run.id, attempt_number: run.run_attempt, per_page: 100 },
+                );
+
+                const stuck = jobs.filter((j) => {
+                  if (j.status !== "queued" || (j.steps || []).length !== 0) return false;
+                  const queuedSince = new Date(j.started_at ?? j.created_at ?? run.run_started_at).getTime();
+                  return now - queuedSince > stuckMs;
+                });
+
+                if (stuck.length === 0) continue;
+
+                core.info(`Run ${run.id} (${run.name}, attempt ${run.run_attempt}): ${stuck.length} job(s) queued > ${process.env.STUCK_MINUTES}m with zero steps (${stuck.map((j) => j.name).join(", ")}). Cancelling and retrying now instead of waiting for GitHub's own timeout.`);
+
+                await github.rest.actions.cancelWorkflowRun({ owner, repo, run_id: run.id });
+
+                let cancelled = false;
+                for (let i = 0; i < 12; i++) {
+                  await new Promise((r) => setTimeout(r, 10000));
+                  const { data: latest } = await github.rest.actions.getWorkflowRun({ owner, repo, run_id: run.id });
+                  if (latest.status === "completed") {
+                    cancelled = true;
+                    break;
+                  }
+                }
+
+                if (!cancelled) {
+                  core.warning(`Run ${run.id} had not finished cancelling after 2 minutes; leaving the retry for the next 5-minute tick.`);
+                  continue;
+                }
+
+                await github.rest.actions.reRunWorkflowFailedJobs({ owner, repo, run_id: run.id });
+                core.info(`Re-ran failed jobs for run ${run.id} (attempt ${run.run_attempt} -> ${run.run_attempt + 1}).`);
+              }
+            }

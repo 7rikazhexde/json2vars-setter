@@ -157,15 +157,30 @@ sit red until someone notices. It watches the **same** `workflows:` trigger list
 sample-workflow runs on `main`, which saw the same signature on 2026-11-16) and, on each
 `completed` event with `conclusion: "failure"`, inspects that run's jobs via
 `actions/github-script`. It calls `reRunWorkflowFailedJobs` **only if** at least one job
-matches the exact signature — `cancelled` + zero steps + a `macos` runner label — up to
-**5 retries (6 attempts total)**, each waiting `RETRY_DELAY_SECONDS * run_attempt` first
-(3/6/9/12/15 min) so back-to-back attempts don't hit the same momentarily-starved runner
-pool — a single flat-rate retry wasn't enough on PR #735 (2026-11-30/12-01: attempts 1 and
-2 both timed out, and a manual attempt 3 sat queued with no runner acquired). A run that
-still fails the same way after 5 retries is left alone for a human instead of retried
-forever. A genuine test failure (any job with an actual failed step) is never touched.
-**Adding a language → add its `"<Lang> Test"` line to this trigger list too**, alongside
-`merge_gate.yml`'s (see the
+matches the signature — `cancelled` or `failure` **with zero steps recorded** (OS-agnostic:
+not even "Checkout" running means nothing about the PR's own code could be the cause, so
+the check no longer requires a `macos` label, though that's overwhelmingly where it still
+happens) — up to **5 retries (6 attempts total)**, each waiting
+`RETRY_DELAY_SECONDS * run_attempt` first (3/6/9/12/15 min) so back-to-back attempts don't
+hit the same momentarily-starved runner pool — a single flat-rate retry wasn't enough on PR
+#735 (2026-11-30/12-01: attempts 1 and 2 both timed out, and a manual attempt 3 sat queued
+with no runner acquired). A run that still fails the same way after 5 retries is left alone
+for a human instead of retried forever. A genuine test failure (any job with an actual
+failed step) is never touched.
+
+That workflow is still **reactive** — it only fires once a run *completes*, which for a job
+stuck in queue means waiting for GitHub's own ~15–25 minute auto-cancel first.
+`.github/workflows/unstick-queued-jobs.yml` closes that gap: every 5 minutes (the shortest
+interval GitHub schedules support) it scans every currently `queued`/`in_progress` run for a
+job that is still `queued`, has zero steps, and has been queued longer than
+`STUCK_MINUTES` (5) — i.e. a job that simply isn't progressing — and forces an immediate
+cancel + `reRunWorkflowFailedJobs` instead of waiting GitHub out (PR #735, 2026-12-01: three
+macOS jobs sat queued 25+ minutes before anything reacted). GitHub has no "cancel one job"
+API, only "cancel the whole run", so this can also re-queue a healthy sibling job that
+happened to be running alongside the stuck one in the same run — accepted as cheap compared
+to a PR sitting red for 20+ minutes. Shares the same 6-attempt cap (reads `run_attempt` off
+the same run as the other workflow). **Adding a language → add its `"<Lang> Test"` line to
+this trigger list too**, alongside `merge_gate.yml`'s (see the
 Adding-a-New-Language checklist).
 
 ## Architecture
