@@ -14,10 +14,13 @@ name: Retry macOS runner timeouts
 # `gh run rerun --failed`.
 #
 # Why this is narrowly scoped (not "retry every failure"): a genuine test
-# failure must stay red and visible, not get silently retried away. This only
-# re-runs a failed workflow run when at least one of its jobs matches the
-# exact runner-timeout signature - conclusion "cancelled", no steps recorded,
-# and a macos-latest (or other macOS) label.
+# failure must stay red and visible, not get silently retried away. The
+# signal that distinguishes "infra never let this job run" from "the code
+# change broke a test" is simple and OS-agnostic: zero steps recorded. If not
+# even "Checkout" ran, nothing about the PR's own code could have caused the
+# failure - so this matches ANY job with zero steps, not just macOS ones
+# (macOS is overwhelmingly where it happens in practice, but the check no
+# longer requires it).
 #
 # Cap is 5 retries (6 attempts total) - macos-latest capacity has proven
 # unreliable enough (PR #735, 2026-11-30/12-01: timed out on attempt 1 AND
@@ -112,18 +115,17 @@ jobs:
             );
 
             const timedOut = jobs.filter((j) =>
-              j.conclusion === "cancelled" &&
-              (j.steps || []).length === 0 &&
-              (j.labels || []).some((l) => l.toLowerCase().includes("macos")),
+              (j.conclusion === "cancelled" || j.conclusion === "failure") &&
+              (j.steps || []).length === 0,
             );
 
             if (timedOut.length === 0) {
-              core.info(`Run ${run.id} (${run.name}) failed, but no job matched the macOS runner-timeout signature (cancelled + zero steps + macOS label). Leaving it for a human.`);
+              core.info(`Run ${run.id} (${run.name}) failed, but no job matched the runner-timeout signature (zero steps recorded). Leaving it for a human.`);
               return;
             }
 
             const wait = delaySeconds * run.run_attempt;
-            core.info(`Run ${run.id} (${run.name}): ${timedOut.length} job(s) matched the macOS runner-timeout signature (${timedOut.map((j) => j.name).join(", ")}). Waiting ${wait}s (attempt ${run.run_attempt}) before re-running so this attempt doesn't hit the exact same starved runner pool.`);
+            core.info(`Run ${run.id} (${run.name}): ${timedOut.length} job(s) never ran a single step (${timedOut.map((j) => j.name).join(", ")}) - infra, not this PR's code. Waiting ${wait}s (attempt ${run.run_attempt}) before re-running so this attempt doesn't hit the exact same starved runner pool.`);
             await new Promise((resolve) => setTimeout(resolve, wait * 1000));
 
             core.info(`Re-running failed jobs for run ${run.id} (attempt ${run.run_attempt} -> ${run.run_attempt + 1}).`);
