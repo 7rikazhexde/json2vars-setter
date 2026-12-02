@@ -7,6 +7,12 @@ on:
     paths:
       - 'examples/elixir/**'
       - '.github/workflows/elixir_test.yml'
+  # Weekly run on main catches drift (runner-image changes such as ubuntu-latest moving
+  # to a new release, upstream setup-action / toolchain changes) even when no PR touches
+  # this language. Staggered per language; see "Scheduled drift detection" in CLAUDE.md.
+  schedule:
+    - cron: '41 6 * * 3'
+  workflow_dispatch:
 
 # Opt JavaScript actions into Node.js 24 (deprecation of Node 20 on runners).
 # Some pinned actions (szenius/set-timezone, mlugg/setup-zig, swift-actions/setup-swift)
