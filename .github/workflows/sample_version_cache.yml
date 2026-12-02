@@ -57,7 +57,11 @@ jobs:
   # Many Python versions, all sourced from the cache, zero API calls.
   test:
     needs: set_variables
-    runs-on: ubuntu-latest
+    # Pinned (not ubuntu-latest): the cache intentionally serves older patch releases,
+    # and actions/python-versions only publishes Ubuntu 26.04 (= ubuntu-latest) builds
+    # from 3.14.6 onward, so e.g. 3.14.4/3.14.5 fail to install there. 24.04 has builds
+    # for every cached version.
+    runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
       matrix:
