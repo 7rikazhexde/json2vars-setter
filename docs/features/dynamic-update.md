@@ -181,20 +181,29 @@ jobs:
         uses: actions/checkout@v7.0.1
 
       - name: Update matrix.json
+        id: json2vars
         uses: 7rikazhexde/json2vars-setter@v2.1.0
         with:
-          json-file: .github/json2vars-setter/sample/matrix.json
+          json-file: .github/json2vars-setter/matrix.json
           update-matrix: 'true'
           update-strategy: 'stable'
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
+      # `changed` is 'true' only when the JSON file was actually modified
       - name: Commit changes
+        if: steps.json2vars.outputs.changed == 'true'
         run: |
           git config --local user.email "actions@github.com"
           git config --local user.name "GitHub Actions"
           git add .github/json2vars-setter/matrix.json
-          git commit -m "Update testing matrix with latest stable versions" || echo "No changes to commit"
+          git commit -m "Update testing matrix with latest stable versions"
           git push
 ```
+
+The [`changed`](../reference/inputs.md#outputs) output is `'true'` only when the update
+actually modified the JSON (never with `dry-run`), so later steps can be skipped when
+nothing changed.
 
 ## Input Parameters
 

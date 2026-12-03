@@ -69,6 +69,7 @@ For a one-line-per-input summary with defaults, see [Action Inputs](inputs.md).
 
 | Variable | Description | Example |
 |----------|-------------|---------|
+| `changed` | `'true'` when `update-matrix` / `use-cache` modified the JSON file, else `'false'` | `'true'` |
 | `os` | List of operating systems | `["ubuntu-latest", "windows-latest", "macos-latest"]` |
 | `versions_python` | List of Python versions | `["3.10", "3.11", "3.12"]` |
 | `versions_ruby` | List of Ruby versions | `["3.0", "3.1", "3.2"]` |
