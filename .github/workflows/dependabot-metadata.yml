@@ -8,15 +8,18 @@ name: Dependabot Metadata
 # decision is better informed (see also dependency-review.yml + the `cooldown`
 # in dependabot.yml).
 #
-# Why pull_request_target (and why it is safe here):
-# Dependabot PRs run with a read-only GITHUB_TOKEN under the normal `pull_request`
-# trigger, so they cannot add labels. `pull_request_target` runs in the context of
-# the base repo with a writable token, which is required to label the PR. It is
-# safe because this job NEVER checks out or executes the PR's code - it only reads
-# Dependabot's own metadata and calls the labels API.
+# Why pull_request (not pull_request_target):
+# This used to run on `pull_request_target` to get a writable token, but GitHub now
+# blocks `pull_request_target` on public repositories by default (every run ended in
+# `startup_failure`: "GitHub restricts `pull_request_target` on public repositories by
+# default"). It isn't needed: for Dependabot-authored PRs the `pull_request`
+# GITHUB_TOKEN honours the `permissions:` key below, so `pull-requests: write` is
+# enough to add labels (this is the pattern in GitHub's "Automating Dependabot with
+# GitHub Actions" docs). The job still never checks out or executes the PR's code -
+# it only reads Dependabot's own metadata and calls the labels API.
 
 on:
-  pull_request_target:
+  pull_request:
     branches:
       - main
 
@@ -27,8 +30,9 @@ permissions:
 jobs:
   label:
     runs-on: ubuntu-latest
-    # Only act on PRs actually opened by Dependabot.
-    if: ${{ github.actor == 'dependabot[bot]' }}
+    # Only act on PRs actually opened by Dependabot (the PR author, not whoever
+    # pushed last, so a human rebase of a Dependabot PR still gets labelled).
+    if: ${{ github.event.pull_request.user.login == 'dependabot[bot]' }}
     steps:
       - name: Fetch Dependabot metadata
         id: meta

@@ -71,7 +71,7 @@ auto-merge is disabled):
 2. **`dependency-review.yml`** (on every PR to `main`) fails the PR if the dependency diff
    introduces a vulnerability ≥ moderate (GitHub Advisory DB). No-op on PRs with no
    manifest change, so it is cheap to run on everything.
-3. **`dependabot-metadata.yml`** (`pull_request_target`, Dependabot PRs only) labels each
+3. **`dependabot-metadata.yml`** (`pull_request` with `pull-requests: write`, Dependabot PRs only — not `pull_request_target`, which GitHub now blocks on public repos by default) labels each
    PR by semver bump (`dependency:patch` vs `dependency:major`) so the risk is obvious at a
    glance. It only labels — it never checks out the PR's code, and never merges.
 4. **`dependabot-auto-rebase.yml`** only *rebases* open Dependabot PRs so they stay
