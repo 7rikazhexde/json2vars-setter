@@ -221,7 +221,7 @@ LANGS: list[Lang] = [
         "examples/clang",
         note="`aminya/setup-cpp` is the de-facto cross-platform compiler installer (no "
         "official Clang setup action exists); it exports `CC`/`CXX` pointing at the "
-        "installed LLVM clang. The C++ *standard* (`-std=c++20`, ...) is a static "
+        "installed LLVM clang. The C++ _standard_ (`-std=c++20`, ...) is a static "
         "list you hand-write in the matrix JSON - it needs no fetcher.",
     ),
     Lang(

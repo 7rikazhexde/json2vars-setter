@@ -208,7 +208,6 @@ In GitHub Actions, these options are mapped to action inputs:
 
 Note that the version caching strategy (`use-cache: 'true'`) and dynamic update strategy (`update-matrix: 'true'`) cannot be used together as they represent different approaches to managing version information.
 
-
 !!! tip "Did the template change?"
     The action's [`changed`](../reference/inputs.md#outputs) output is `'true'` when
     `use-cache` wrote a matrix JSON that differs from the original file (the cache file
