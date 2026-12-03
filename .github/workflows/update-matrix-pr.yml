@@ -6,7 +6,7 @@ name: Update matrix PR (reusable)
 #
 #   jobs:
 #     update-matrix:
-#       uses: 7rikazhexde/json2vars-setter/.github/workflows/update-matrix-pr.yml@v2.1.0
+#       uses: 7rikazhexde/json2vars-setter/.github/workflows/update-matrix-pr.yml@v2.2.0
 #       with:
 #         json-file: .github/json2vars-setter/matrix.json
 #         strategies: '{"python": "stable", "nodejs": "both"}'
@@ -94,7 +94,7 @@ jobs:
           persist-credentials: false
 
       - name: Update the matrix JSON
-        uses: 7rikazhexde/json2vars-setter@v2.1.0
+        uses: 7rikazhexde/json2vars-setter@v2.2.0
         with:
           json-file: ${{ inputs.json-file }}
           update-matrix: 'true'

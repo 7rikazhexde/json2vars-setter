@@ -27,7 +27,7 @@ repository. [`matrix.json`](matrix.json) here reproduces that on purpose:
 
 ```yaml
 - id: json2vars
-  uses: 7rikazhexde/json2vars-setter@v2.1.0
+  uses: 7rikazhexde/json2vars-setter@v2.2.0
   with:
     json-file: examples/showcase/os-resolution/matrix.json
     os-resolution: fallback

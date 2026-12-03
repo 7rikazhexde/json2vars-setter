@@ -45,14 +45,14 @@ jobs:
       # The JSON as written (os-resolution defaults to none) - for comparison.
       - name: Parse as-is (no resolution)
         id: raw
-        uses: 7rikazhexde/json2vars-setter@v2.1.0
+        uses: 7rikazhexde/json2vars-setter@v2.2.0
         with:
           json-file: examples/showcase/os-resolution/matrix.json
 
       # What the test matrix uses: *-latest labels resolved only where needed.
       - name: Parse with os-resolution fallback
         id: fallback
-        uses: 7rikazhexde/json2vars-setter@v2.1.0
+        uses: 7rikazhexde/json2vars-setter@v2.2.0
         with:
           json-file: examples/showcase/os-resolution/matrix.json
           os-resolution: fallback
@@ -60,7 +60,7 @@ jobs:
       # Reproducible variant: every alias becomes the concrete label it points to.
       - name: Parse with os-resolution pin
         id: pin
-        uses: 7rikazhexde/json2vars-setter@v2.1.0
+        uses: 7rikazhexde/json2vars-setter@v2.2.0
         with:
           json-file: examples/showcase/os-resolution/matrix.json
           os-resolution: pin

@@ -99,7 +99,7 @@ is kept and the problem is reported.
 === "Version cache (template)"
 
     ```yaml
-    - uses: 7rikazhexde/json2vars-setter@v2.1.0
+    - uses: 7rikazhexde/json2vars-setter@v2.2.0
       with:
         json-file: .github/json2vars-setter/matrix.json
         use-cache: 'true'
@@ -111,7 +111,7 @@ is kept and the problem is reported.
 === "Dynamic update"
 
     ```yaml
-    - uses: 7rikazhexde/json2vars-setter@v2.1.0
+    - uses: 7rikazhexde/json2vars-setter@v2.2.0
       with:
         json-file: .github/json2vars-setter/matrix.json
         update-matrix: 'true'
@@ -143,7 +143,7 @@ in the JSON installs on each `*-latest` label and adjusts **only the `os` output
 
 ```yaml
 - id: json2vars
-  uses: 7rikazhexde/json2vars-setter@v2.1.0
+  uses: 7rikazhexde/json2vars-setter@v2.2.0
   with:
     json-file: .github/json2vars-setter/matrix.json
     os-resolution: fallback

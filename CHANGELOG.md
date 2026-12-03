@@ -1,3 +1,15 @@
+# [v2.2.0](https://github.com/7rikazhexde/json2vars-setter/compare/v2.1.0...v2.2.0) (2026-12-03)
+
+## ✨ New Features
+- [`218030d`](https://github.com/7rikazhexde/json2vars-setter/commit/218030d)  warn when a version in the matrix JSON is an unquoted number (#765) (Issues: [`#765`](https://github.com/7rikazhexde/json2vars-setter/issues/765) [`#760`](https://github.com/7rikazhexde/json2vars-setter/issues/760))
+- [`2e0cef2`](https://github.com/7rikazhexde/json2vars-setter/commit/2e0cef2)  add a &#x27;changed&#x27; output and an in-repo action self-test (#766) (Issues: [`#766`](https://github.com/7rikazhexde/json2vars-setter/issues/766) [`#761`](https://github.com/7rikazhexde/json2vars-setter/issues/761))
+- [`c691306`](https://github.com/7rikazhexde/json2vars-setter/commit/c691306)  show the parsed outputs in the job summary (summary input) (#767) (Issues: [`#767`](https://github.com/7rikazhexde/json2vars-setter/issues/767) [`#762`](https://github.com/7rikazhexde/json2vars-setter/issues/762))
+- [`e00e5dd`](https://github.com/7rikazhexde/json2vars-setter/commit/e00e5dd)  report Node.js and Go platform availability from the upstream indexes (#770) (Issues: [`#770`](https://github.com/7rikazhexde/json2vars-setter/issues/770) [`#763`](https://github.com/7rikazhexde/json2vars-setter/issues/763))
+- [`72c537f`](https://github.com/7rikazhexde/json2vars-setter/commit/72c537f)  add an update-matrix-pr reusable workflow (#772) (Issues: [`#772`](https://github.com/7rikazhexde/json2vars-setter/issues/772) [`#764`](https://github.com/7rikazhexde/json2vars-setter/issues/764))
+
+## 🔧 Configuration & Maintenance
+- [`4006e47`](https://github.com/7rikazhexde/json2vars-setter/commit/4006e47)  pin the markdownlint hook to Node LTS (#771) (Issues: [`#771`](https://github.com/7rikazhexde/json2vars-setter/issues/771))
+
 # [v2.1.0](https://github.com/7rikazhexde/json2vars-setter/compare/v2.0.0...v2.1.0) (2026-12-03)
 
 ## ✨ New Features

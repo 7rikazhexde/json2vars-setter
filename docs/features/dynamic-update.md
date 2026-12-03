@@ -70,7 +70,7 @@ One of the key advantages is the ability to specify different update strategies 
 ```yaml
 - name: Set variables from dynamically updated JSON
   id: json2vars
-  uses: 7rikazhexde/json2vars-setter@v2.1.0
+  uses: 7rikazhexde/json2vars-setter@v2.2.0
   with:
     json-file: .github/json2vars-setter/sample/matrix.json
     update-matrix: 'true'
@@ -86,7 +86,7 @@ Test your update strategies without modifying your JSON file using the dry-run o
 ```yaml
 - name: Test dynamic update without changing files
   id: json2vars
-  uses: 7rikazhexde/json2vars-setter@v2.1.0
+  uses: 7rikazhexde/json2vars-setter@v2.2.0
   with:
     json-file: .github/json2vars-setter/sample/matrix.json
     update-matrix: 'true'
@@ -119,7 +119,7 @@ jobs:
 
       - name: Set variables with dynamic update
         id: json2vars
-        uses: 7rikazhexde/json2vars-setter@v2.1.0
+        uses: 7rikazhexde/json2vars-setter@v2.2.0
         with:
           json-file: .github/json2vars-setter/sample/matrix.json
           update-matrix: 'true'
@@ -139,7 +139,7 @@ You can mix and match update strategies for different languages:
 ```yaml
 - name: Set variables with mixed update strategies
   id: json2vars
-  uses: 7rikazhexde/json2vars-setter@v2.1.0
+  uses: 7rikazhexde/json2vars-setter@v2.2.0
   with:
     json-file: .github/json2vars-setter/sample/matrix.json
     update-matrix: 'true'
@@ -154,7 +154,7 @@ overrides it for that language:
 ```yaml
 - name: Stable everywhere, but test Python with both
   id: json2vars
-  uses: 7rikazhexde/json2vars-setter@v2.1.0
+  uses: 7rikazhexde/json2vars-setter@v2.2.0
   with:
     json-file: .github/json2vars-setter/sample/matrix.json
     update-matrix: 'true'
@@ -182,7 +182,7 @@ jobs:
 
       - name: Update matrix.json
         id: json2vars
-        uses: 7rikazhexde/json2vars-setter@v2.1.0
+        uses: 7rikazhexde/json2vars-setter@v2.2.0
         with:
           json-file: .github/json2vars-setter/matrix.json
           update-matrix: 'true'
@@ -221,7 +221,7 @@ on:
 
 jobs:
   update-matrix:
-    uses: 7rikazhexde/json2vars-setter/.github/workflows/update-matrix-pr.yml@v2.1.0
+    uses: 7rikazhexde/json2vars-setter/.github/workflows/update-matrix-pr.yml@v2.2.0
     with:
       json-file: .github/json2vars-setter/matrix.json
       strategies: '{"python": "stable", "nodejs": "both"}'
