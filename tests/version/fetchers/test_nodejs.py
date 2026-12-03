@@ -448,3 +448,96 @@ def test_nodejs_filter_func() -> None:
         assert nodejs_filter_func(tag) is True
     for tag in unstable_tags:
         assert nodejs_filter_func(tag) is False
+
+
+DIST_INDEX = [
+    "junk",
+    {"files": ["linux-x64"]},
+    {
+        "version": "v22.14.0",
+        "files": [
+            "linux-x64",
+            "linux-arm64",
+            "linux-x64-musl",
+            "linux-armv7l",
+            "osx-arm64-tar",
+            "osx-x64-pkg",
+            "win-x64-zip",
+            "win-x86-zip",
+            "aix-ppc64",
+            "headers",
+            "src",
+        ],
+    },
+    {"version": "v14.21.3", "files": ["linux-x64", "osx-x64-tar", "win-x64-exe"]},
+    {"version": "v0.1.14", "files": "not-a-list"},
+]
+
+
+def test_parse_nodejs_dist_index() -> None:
+    """Glibc Linux tarballs and any macOS / Windows package count; x86, musl don't"""
+    from json2vars_setter.version.core.platform import Platform
+    from json2vars_setter.version.fetchers.nodejs import parse_nodejs_dist_index
+
+    parsed = parse_nodejs_dist_index(DIST_INDEX)
+    assert parsed == {
+        "22.14.0": frozenset(
+            {
+                Platform("linux", "x64"),
+                Platform("linux", "arm64"),
+                Platform("macos", "arm64"),
+                Platform("macos", "x64"),
+                Platform("windows", "x64"),
+            }
+        ),
+        "14.21.3": frozenset(
+            {
+                Platform("linux", "x64"),
+                Platform("macos", "x64"),
+                Platform("windows", "x64"),
+            }
+        ),
+        "0.1.14": frozenset(),
+    }
+    assert parse_nodejs_dist_index({"not": "a list"}) == {}
+
+
+def test_get_platform_support(
+    nodejs_fetcher: NodejsVersionFetcher, mocker: "pytest_mock.MockerFixture"
+) -> None:
+    """The index is fetched once; a major spec is the union of its line"""
+    from json2vars_setter.version.core.platform import Platform
+    from json2vars_setter.version.fetchers.nodejs import NODEJS_DIST_INDEX_URL
+
+    response = mocker.Mock()
+    response.json.return_value = DIST_INDEX
+    get = mocker.patch.object(nodejs_fetcher.session, "get", return_value=response)
+
+    support = nodejs_fetcher.get_platform_support("14")
+    assert support is not None and Platform("macos", "arm64") not in support
+    assert nodejs_fetcher.get_platform_support("22.14.0") == frozenset(
+        {
+            Platform("linux", "x64"),
+            Platform("linux", "arm64"),
+            Platform("macos", "arm64"),
+            Platform("macos", "x64"),
+            Platform("windows", "x64"),
+        }
+    )
+    assert nodejs_fetcher.get_platform_support("99.0.0") == frozenset()
+    assert nodejs_fetcher.get_platform_support("lts/*") is None
+    get.assert_called_once_with(NODEJS_DIST_INDEX_URL, timeout=30)
+
+
+def test_get_platform_support_unavailable(
+    nodejs_fetcher: NodejsVersionFetcher, mocker: "pytest_mock.MockerFixture"
+) -> None:
+    """An unreachable index is unknown and not retried per version"""
+    get = mocker.patch.object(
+        nodejs_fetcher.session,
+        "get",
+        side_effect=requests.exceptions.ConnectionError("down"),
+    )
+    assert nodejs_fetcher.get_platform_support("22") is None
+    assert nodejs_fetcher.get_platform_support("20") is None
+    get.assert_called_once()

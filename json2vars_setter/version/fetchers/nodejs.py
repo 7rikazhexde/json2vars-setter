@@ -1,16 +1,61 @@
 import os
-from typing import Dict, List, Optional, Tuple, cast
+from typing import Dict, FrozenSet, List, Optional, Set, Tuple, cast
 
 import requests
 
 from json2vars_setter.version.core.base import BaseVersionFetcher
 from json2vars_setter.version.core.exceptions import ParseError
+from json2vars_setter.version.core.platform import Platform, normalize_arch
 from json2vars_setter.version.core.utils import (
     JsonObject,
     ReleaseInfo,
     check_github_api,
     setup_logging,
 )
+
+# Every Node.js release and the builds published for it. actions/setup-node checks
+# its own actions/node-versions manifest first but falls back to these upstream
+# downloads, so this index is what decides whether a version is installable.
+NODEJS_DIST_INDEX_URL = "https://nodejs.org/dist/index.json"
+
+# ``files`` key prefix -> runner OS family. Keys are ``<os>-<arch>[-<package>]``
+# (``linux-x64``, ``osx-arm64-tar``, ``win-x64-zip``, ...).
+_DIST_OS = {"linux": "linux", "osx": "macos", "win": "windows"}
+
+
+def parse_nodejs_dist_index(data: object) -> Dict[str, FrozenSet[Platform]]:
+    """
+    Parse nodejs.org ``dist/index.json`` into per-release platform support.
+
+    macOS / Windows packages (``-tar``, ``-pkg``, ``-zip``, ...) all count; on Linux
+    only the plain glibc tarball does (``linux-x64-musl`` won't run on a runner).
+
+    Args:
+        data: The decoded index (a list of releases)
+
+    Returns:
+        Mapping of version (e.g. "22.14.0", no ``v``) to the platforms it has builds for
+    """
+    support: Dict[str, FrozenSet[Platform]] = {}
+    if not isinstance(data, list):
+        return support
+    for entry in data:
+        if not isinstance(entry, dict) or not isinstance(entry.get("version"), str):
+            continue
+        platforms: Set[Platform] = set()
+        files = entry.get("files")
+        for key in files if isinstance(files, list) else []:
+            parts = str(key).split("-")
+            os_name = _DIST_OS.get(parts[0])
+            if os_name is None or len(parts) < 2:
+                continue
+            if os_name == "linux" and len(parts) != 2:
+                continue
+            arch = normalize_arch(parts[1])
+            if arch is not None:
+                platforms.add(Platform(os=os_name, arch=arch))
+        support[str(entry["version"]).lstrip("v")] = frozenset(platforms)
+    return support
 
 
 class NodejsVersionFetcher(BaseVersionFetcher):
@@ -19,6 +64,18 @@ class NodejsVersionFetcher(BaseVersionFetcher):
     def __init__(self) -> None:
         """Initialize with Node.js GitHub repository information"""
         super().__init__("nodejs", "node")
+
+    def get_platform_support(self, version: str) -> Optional[FrozenSet[Platform]]:
+        """
+        Platforms nodejs.org publishes a ``version`` build for.
+
+        Partial specs ("22") cover every platform some release of that line has; a
+        numeric version missing from the index has no build anywhere (empty set);
+        non-numeric specs ("lts/*", "22.x") and an unreachable index are unknown.
+        """
+        return self._lookup_support_from_url(
+            NODEJS_DIST_INDEX_URL, parse_nodejs_dist_index, version
+        )
 
     def _is_stable_tag(self, tag: JsonObject) -> bool:
         """
