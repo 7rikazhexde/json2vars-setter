@@ -17,6 +17,7 @@ from json2vars_setter.version.core.utils import (
     JsonObject,
     VersionInfo,
     get_utc_now,
+    release_to_json,
 )
 from json2vars_setter.version.registry import LANGUAGE_FETCHERS, get_version_fetcher
 
@@ -213,7 +214,21 @@ class VersionCache:
                     existing_versions.add(str(release["version"]))
 
         # Serialize new release information
-        new_releases: List[JsonObject] = [vars(r) for r in version_info.recent_releases]
+        new_releases: List[JsonObject] = [
+            release_to_json(r) for r in version_info.recent_releases
+        ]
+
+        # Platform support changes over time (e.g. new OS builds), so refresh it on
+        # releases already in the cache when the new data has it.
+        fresh_platforms = {
+            str(r["version"]): r["platforms"] for r in new_releases if "platforms" in r
+        }
+        for release in existing_releases:
+            if (
+                isinstance(release, dict)
+                and str(release.get("version")) in fresh_platforms
+            ):
+                release["platforms"] = fresh_platforms[str(release["version"])]
 
         # Track newly added versions
         new_versions: Set[str] = set()
@@ -343,6 +358,9 @@ def update_versions(
             # Fetch new version info
             fetcher = get_version_fetcher(language)
             version_info = fetcher.fetch_versions(recent_count=count)
+            # Record where each release is installable (no-op for fetchers
+            # without an availability source; failures become "unknown").
+            fetcher.annotate_platform_support(version_info.recent_releases)
 
             # Update cache with new info, possibly merging with existing data
             has_changes, new_version_set = cache.merge_versions(

@@ -238,6 +238,28 @@ A pluggable architecture for fetching language versions from GitHub:
 - **`version/core/utils.py`** — Shared data classes (`VersionInfo`, `ReleaseInfo`) and helpers
 - **`version/fetchers/`** — Language-specific implementations (`python.py`, `nodejs.py`, `ruby.py`, `go.py`, `rust.py`, `php.py`, `dotnet.py`, `java.py`, `deno.py`, `bun.py`, `zig.py`, `elixir.py`, `dart.py`, `swift.py`, `julia.py`, `crystal.py`, `haskell.py`, `ocaml.py`, `kotlin.py`, `clang.py`, `gcc.py`, `flutter.py`). Most parse tags from the respective GitHub repository; `java.py`, `dart.py`, `swift.py`, and `flutter.py` are exceptions — they override `fetch_versions` to query the Adoptium API, the Dart release archive, the swift.org install API, and the Flutter release manifest JSON respectively (see `docs/reference/version-sources.md`). `flutter.py` filters the manifest's `stable`-channel `X.Y.Z` versions and uses the previous distinct `major.minor` line for `stable` (Flutter ≠ Dart: it bundles its own Dart SDK and is a separate language). `julia.py`, `crystal.py`, `haskell.py`, `ocaml.py`, and `gcc.py` read GitHub tags but override `_get_github_tags` to sort by semantic version first, because the JuliaLang/julia, crystal-lang/crystal, ghc/ghc, ocaml/ocaml, and gcc-mirror/gcc tag APIs are not reliably newest-first (`crystal.py` also accepts both the `vX.Y.Z` and prefix-less `X.Y.Z` tag forms; `haskell.py` parses `ghc-X.Y.Z-release` tags; `ocaml.py` excludes `-beta`/`-alpha` and ancient `csl-*` tags). `kotlin.py` (JetBrains/kotlin) is a plain GitHub-tags fetcher like `ruby.py`/`go.py` — its tags are already newest-first, so it needs no sort override; stable means a bare `vX.Y.Z` tag (an anchored regex rejects `-RC`/`-Beta`/`-M` pre-releases). `clang.py` (llvm/llvm-project) is also a plain GitHub-tags fetcher (newest-first, no sort override): stable is an anchored `llvmorg-X.Y.Z` tag (rejecting `-rcN` and the dev-cycle `llvmorg-NN-init` tags), and it overrides `_get_stability_criteria` to treat `stable` as the previous distinct `major.minor` *line* (LLVM bumps the major ~yearly with the minor almost always `1`, so "previous minor" is not meaningful). `gcc.py` (gcc-mirror/gcc) is a sorted-tags fetcher (filters `releases/gcc-X.Y.Z`, excluding interleaved `libgcj-*`/`libf2c-*`/`vendors/*`/`basepoints/*` tags, then semver-sorts); GCC's release **series is the major** (15.1.0/15.2.0/15.3.0 are all "GCC 15"), so its `_get_stability_criteria` makes `stable` the newest release of the previous **major** (not previous minor)
 
+### OS-aware compatibility (`json2vars_setter/compat/`)
+
+Answers *"is language version X installable on runner label Y?"* (epic #739; phase 1 is
+the data layer, consumed by the generation pre-check and runtime OS resolution):
+
+- **`version/core/platform.py`** — `Platform(os, arch, os_version)`; `os_version=None` in a
+  support entry means "any release of that OS". `supports()` is tri-state (`None` = unknown).
+- **`BaseVersionFetcher.get_platform_support(version)`** — optional hook, default `None`
+  (unknown → never filtered). Implemented by `python.py` (actions/python-versions
+  `versions-manifest.json`) and `swift.py` (swift.org `releases.json` `platforms[]`, macOS
+  assumed via Xcode). `update_versions` calls `annotate_platform_support` and stores the
+  result per release as `recent_releases[].platforms` (key omitted while unknown, so old
+  caches and languages without a source are unchanged). Lookup failures become unknown,
+  never an error.
+- **`compat/runners.py`** — runner label → `Platform` map parsed from the
+  actions/runner-images README table, cached with a TTL in `metadata.runner_labels`;
+  fallback order: fresh cache → fetch → stale cache → bundled `STATIC_RUNNER_LABELS`
+  (update that table when GitHub moves a `*-latest` alias).
+- **`compat/query.py`** — `CompatibilityIndex.is_supported(lang, version, label)` /
+  `compatible_labels(...)` and `load_index(cache_file)`: the only entry point other
+  features should use.
+
 ### Entry Points
 
 - **GitHub Action**: `action.yml` defines the composite action with inputs/outputs; its steps invoke `python -m json2vars_setter.features.<module>`

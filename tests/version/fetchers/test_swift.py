@@ -151,3 +151,79 @@ def test_list_release_versions_real_url(
 
     args, _ = mock_get.call_args
     assert args[0] == "https://www.swift.org/api/v1/install/releases.json"
+
+
+RELEASES = [
+    "junk",
+    {"tag": "no-name"},
+    {
+        "name": "6.2.1",
+        "platforms": [
+            {
+                "name": "Ubuntu 22.04",
+                "platform": "Linux",
+                "archs": ["x86_64", "aarch64"],
+            },
+            {"name": "Ubuntu 24.04", "platform": "Linux", "archs": ["x86_64"]},
+            {"name": "Debian 12", "platform": "Linux", "archs": ["x86_64"]},
+            {"name": "Windows 10", "platform": "Windows", "archs": ["x86_64", "arm64"]},
+            {"name": "Static SDK", "platform": "static-sdk", "archs": ["x86_64"]},
+            {"name": "Ubuntu 20.04", "platform": "Linux", "archs": "x86_64"},
+            {"name": "Ubuntu 18.04", "platform": "Linux", "archs": ["ppc64le"]},
+            "junk",
+        ],
+    },
+    {"name": "6.3.2"},
+]
+
+
+def test_parse_swift_platforms() -> None:
+    """Ubuntu releases + Windows from the API, macOS always"""
+    from json2vars_setter.version.core.platform import Platform
+    from json2vars_setter.version.fetchers.swift import parse_swift_platforms
+
+    macos = {Platform("macos", "x64"), Platform("macos", "arm64")}
+    parsed = parse_swift_platforms(RELEASES)
+    assert parsed["6.2.1"] == frozenset(
+        macos
+        | {
+            Platform("linux", "x64", "22.04"),
+            Platform("linux", "arm64", "22.04"),
+            Platform("linux", "x64", "24.04"),
+            Platform("windows", "x64"),
+            Platform("windows", "arm64"),
+        }
+    )
+    assert parsed["6.3.2"] == frozenset(macos)
+    assert set(parsed) == {"6.2.1", "6.3.2"}
+    assert parse_swift_platforms({"not": "a list"}) == {}
+
+
+def test_get_platform_support_reuses_release_data(
+    swift_fetcher: SwiftVersionFetcher, mocker: "pytest_mock.MockerFixture"
+) -> None:
+    """Versions and platforms share a single releases.json request"""
+    get = mocker.patch.object(
+        swift_fetcher.session, "get", return_value=_FakeResponse(RELEASES[1:])
+    )
+    assert swift_fetcher._list_release_versions() == ["6.3.2", "6.2.1"]
+    support = swift_fetcher.get_platform_support("6.2.1")
+    assert support is not None and len(support) == 7
+    assert swift_fetcher.get_platform_support("5.0") == frozenset()
+    get.assert_called_once()
+
+
+def test_get_platform_support_unavailable(
+    swift_fetcher: SwiftVersionFetcher, mocker: "pytest_mock.MockerFixture"
+) -> None:
+    """An unreachable API is unknown and not retried per version"""
+    import requests
+
+    get = mocker.patch.object(
+        swift_fetcher.session,
+        "get",
+        side_effect=requests.exceptions.ConnectionError("down"),
+    )
+    assert swift_fetcher.get_platform_support("6.2.1") is None
+    assert swift_fetcher.get_platform_support("6.3.2") is None
+    get.assert_called_once()

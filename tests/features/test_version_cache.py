@@ -2184,3 +2184,60 @@ def test_supported_languages_matches_registry() -> None:
     # An unsupported language is rejected by argparse.
     with pytest.raises(SystemExit):
         parser.parse_args(["--languages", "cobol"])
+
+
+def test_update_versions_annotates_platform_support(
+    tmp_path: Path, mocker: MockFixture
+) -> None:
+    """update_versions stores each release's platforms in the cache"""
+    from json2vars_setter.version.core.utils import ReleaseInfo
+
+    releases = [ReleaseInfo("3.14.4"), ReleaseInfo("3.14.3")]
+    fetcher = mocker.MagicMock()
+    fetcher.fetch_versions.return_value = VersionInfo(
+        latest="3.14.4", stable="3.14.3", recent_releases=releases
+    )
+
+    def annotate(items: List[ReleaseInfo]) -> None:
+        items[0].platforms = [{"os": "macos", "os_version": None, "arch": "arm64"}]
+
+    fetcher.annotate_platform_support.side_effect = annotate
+    mocker.patch(
+        "json2vars_setter.features.version_cache.get_version_fetcher",
+        return_value=fetcher,
+    )
+    cache_file = tmp_path / "cache.json"
+    update_versions(["python"], force=True, count=2, cache_file=cache_file)
+    stored = json.loads(cache_file.read_text())["languages"]["python"]
+    assert stored["recent_releases"][0]["platforms"][0]["os"] == "macos"
+    assert "platforms" not in stored["recent_releases"][1]
+
+
+def test_merge_versions_incremental_refreshes_platforms(tmp_path: Path) -> None:
+    """Incremental merges refresh platforms of releases already cached"""
+    from json2vars_setter.version.core.utils import ReleaseInfo
+
+    cache_file = tmp_path / "cache.json"
+    cache = VersionCache(cache_file)
+    cache.data["languages"] = {
+        "python": {
+            "recent_releases": [
+                {"version": "3.14.4", "platforms": []},
+                {"version": "3.14.3"},
+            ]
+        }
+    }
+    fresh = ReleaseInfo("3.14.4")
+    fresh.platforms = [{"os": "windows", "os_version": None, "arch": "x64"}]
+    cache.merge_versions(
+        "python",
+        VersionInfo(recent_releases=[fresh, ReleaseInfo("3.14.3")]),
+        count=2,
+        incremental=True,
+    )
+    cache.save()
+    releases = json.loads(cache_file.read_text())["languages"]["python"][
+        "recent_releases"
+    ]
+    assert releases[0]["platforms"] == fresh.platforms
+    assert "platforms" not in releases[1]

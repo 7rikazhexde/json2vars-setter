@@ -343,6 +343,49 @@ source the fetcher reads (see the Swift caveat below).
   [`subosito/flutter-action`](https://github.com/subosito/flutter-action) on
   `ubuntu`/`macos`.
 
+## Platform availability sources
+
+Knowing a version *exists* is not the same as knowing it *installs* on a given runner:
+when `ubuntu-latest` moved to Ubuntu 26.04, Python 3.14.4/3.14.5 and every Swift release
+stopped installing there because no 26.04 build was published. Separately from the
+version source, a fetcher can therefore report **where** each version can be installed
+(the optional `get_platform_support` hook; default: unknown). The result is stored per
+release in the version cache as a `platforms` list:
+
+```json
+{
+  "version": "3.14.4",
+  "platforms": [
+    {"os": "linux", "os_version": "24.04", "arch": "x64"},
+    {"os": "macos", "os_version": null, "arch": "arm64"},
+    {"os": "windows", "os_version": null, "arch": "x64"}
+  ]
+}
+```
+
+`os_version: null` means "any release of that OS". A missing `platforms` key means
+**unknown** — such versions are never filtered out. Caches written before this field
+existed keep loading unchanged.
+
+| Language | Availability source | Notes |
+|---|---|---|
+| Python | [`actions/python-versions` `versions-manifest.json`](https://raw.githubusercontent.com/actions/python-versions/main/versions-manifest.json) | Exactly what `actions/setup-python` installs. Linux builds are per Ubuntu release; macOS / Windows builds are not tied to an OS release. Free-threaded / `x86` builds are ignored. A version absent from the manifest has no build anywhere. |
+| Swift | [swift.org install API](https://www.swift.org/api/v1/install/releases.json) (`platforms[]`) | `Ubuntu X.Y` entries map to that Ubuntu release, `Windows` to any Windows release. macOS toolchains ship with Xcode, so macOS is treated as supported. |
+| Others | — | Unknown (no filtering) until a source is added. |
+
+### Runner labels
+
+Which OS release / architecture a runner label means comes from the label table in the
+[`actions/runner-images` README](https://github.com/actions/runner-images#available-images),
+which also shows where each moving `*-latest` alias points (e.g. `ubuntu-latest` →
+Ubuntu 26.04, `macos-latest` → macOS 26 arm64). The parsed table is cached with a TTL in
+the version cache metadata (`metadata.runner_labels`); if it can't be fetched, the last
+cached copy — or else a table bundled with the action — is used.
+
+The two are combined by `json2vars_setter.compat` (`CompatibilityIndex.is_supported` /
+`compatible_labels`), which answers *"is version X installable on runner label Y?"* with
+`True`, `False`, or `None` (unknown).
+
 ## Adding another language
 
 See the **"Adding a New Language"** checklist in `CLAUDE.md` for the full set of files to

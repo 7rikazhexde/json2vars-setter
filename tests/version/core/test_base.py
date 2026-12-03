@@ -460,3 +460,33 @@ def test_get_github_tags_zero_count(mocker: MockerFixture) -> None:
     # mock_get.assert_not_called() fails when count or 5, so change to expect empty return even if called
     mock_logger.debug.assert_any_call("Fetching stable tags (target count: %d)", 0)
     mock_logger.debug.assert_any_call("Returning %d stable tags", 0)
+
+
+def test_get_platform_support_default_unknown() -> None:
+    """Fetchers without an availability source report unknown"""
+    assert ConcreteVersionFetcher().get_platform_support("1.0.0") is None
+
+
+def test_annotate_platform_support(mocker: MockerFixture) -> None:
+    """Releases get serialized platforms; unknown / failing lookups stay None"""
+    from json2vars_setter.version.core.platform import Platform
+
+    fetcher = ConcreteVersionFetcher()
+    support = {
+        "1.0.0": frozenset({Platform("linux", "x64", "24.04")}),
+        "2.0.0": None,
+    }
+
+    def lookup(version: str) -> object:
+        if version == "3.0.0":
+            raise RuntimeError("boom")
+        return support[version]
+
+    mocker.patch.object(fetcher, "get_platform_support", side_effect=lookup)
+    releases = [ReleaseInfo("1.0.0"), ReleaseInfo("2.0.0"), ReleaseInfo("3.0.0")]
+    fetcher.annotate_platform_support(releases)
+    assert releases[0].platforms == [
+        {"os": "linux", "os_version": "24.04", "arch": "x64"}
+    ]
+    assert releases[1].platforms is None
+    assert releases[2].platforms is None
