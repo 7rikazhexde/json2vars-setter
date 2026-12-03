@@ -1,25 +1,30 @@
 #!/bin/bash
 
 # mmd-transparent.sh
-# Usage: ./mmd-transparent.sh input_file.mmd output_file.svg
-# Example: ./mmd-transparent.sh diagram.mmd diagram.svg
+# Render a Mermaid diagram to a light and a dark SVG (transparent background) for
+# the README, which switches between them with <picture> / prefers-color-scheme.
+#
+# Usage:   ./mmd-transparent.sh input_file.mmd output_basename
+# Example: ./mmd-transparent.sh diagram.mmd diagram
+#          -> diagram-light.svg, diagram-dark.svg
+#
+# Labels are plain SVG text (htmlLabels: false in config.json) so the files are
+# valid standalone SVG that renders inside <img>.
 
-# Check arguments
 if [ $# -lt 2 ]; then
-    echo "Usage: $0 input_file.mmd output_file.svg"
+    echo "Usage: $0 input_file.mmd output_basename"
     exit 1
 fi
 
-# Set variables
 INPUT_FILE=$1
-OUTPUT_FILE=$2
+OUTPUT_BASE=$2
 
-# Generate SVG with mmdc command
-echo "Generating SVG from $INPUT_FILE..."
-mmdc -i "$INPUT_FILE" -o "$OUTPUT_FILE" -c config.json -p puppeteer-config.json --width 3000 --height 2000
+for theme in default dark; do
+    suffix=$([ "$theme" = "default" ] && echo light || echo dark)
+    out="${OUTPUT_BASE}-${suffix}.svg"
+    echo "Generating $out from $INPUT_FILE (theme: $theme)..."
+    mmdc -i "$INPUT_FILE" -o "$out" -t "$theme" -b transparent \
+        -c config.json -p puppeteer-config.json
+done
 
-# Change background to transparent
-echo "Setting background to transparent..."
-sed -i 's/background-color: white/background-color: transparent/g' "$OUTPUT_FILE"
-
-echo "Done: $OUTPUT_FILE has been generated"
+echo "Done"
