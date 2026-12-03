@@ -137,6 +137,8 @@ Depending on the inputs you set, it can also **generate or update that JSON befo
 | Keep only installable OS × version combinations | `compat-policy` (with either of the above) | Non-installable versions are dropped / swapped, or `*-latest` labels pinned ([OS / Version Compatibility](features/os-compatibility.md)) |
 | Stay safe when a `*-latest` runner moves | `os-resolution` | Only the `os` output is adjusted at run time; the JSON is not modified |
 
+Every input with its default and meaning: **[Action Inputs](reference/inputs.md)**.
+
 The diagram shows everything that *can* run. Only **JSON to Variables** always runs; the other steps run only when their input is set.
 
 ```mermaid
@@ -184,4 +186,5 @@ The components:
 - [Getting Started](getting-started.md) - Basic setup and configuration
 - [Features](features/index.md) - Detailed explanation of all features
 - [Usage Examples](examples/basic.md) - Common usage patterns and examples
+- [Action Inputs](reference/inputs.md) - Every `with:` input, its default and meaning at a glance
 - [Command Options](reference/options.md) - Complete reference of all available options

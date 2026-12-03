@@ -40,7 +40,7 @@ The updater provides flexible version selection through three distinct strategie
      - Ideal for production environments and critical workflows
      - Focuses on reliability and backward compatibility
 
-2. **`latest`**: Include only the latest versions (including pre-releases)
+2. **`latest`**: Include only the newest release (pre-releases are never selected)
      - Perfect for cutting-edge testing and forward compatibility checks
      - Ensures your code works with upcoming language releases
 

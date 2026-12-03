@@ -355,7 +355,7 @@ or the addition is incomplete:
    (`gist.githubusercontent.com/7rikazhexde/<GIST_ID>/raw/<lang>-test-badge.json`) and
    the new workflow. Also update any "supported languages" prose (README intro,
    `docs/features/dynamic-update.md`, `docs/features/version-caching.md`,
-   `docs/reference/options.md`, this file's Project Overview + fetcher list).
+   `docs/reference/options.md`, `docs/reference/inputs.md` (the `<lang>-strategy` list — `tests/test_docs_inputs.py` fails if an action.yml input is missing there), this file's Project Overview + fetcher list).
 8b. **Language docs page** — add a `Lang(...)` entry to the `LANGS` list in
    `.github/scripts/gen_language_docs.py` and a nav line under `Languages` in
    `zensical.toml`, then run `python .github/scripts/gen_language_docs.py`. The page

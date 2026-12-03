@@ -57,6 +57,7 @@ nav = [
     { "Flutter" = "languages/flutter.md" },
   ]},
   { "Reference" = [
+    { "Action Inputs" = "reference/inputs.md" },
     { "Command Options" = "reference/options.md" },
     { "Version Sources" = "reference/version-sources.md" },
     { "Compatibility Notes" = "reference/compatibility-notes.md" },
