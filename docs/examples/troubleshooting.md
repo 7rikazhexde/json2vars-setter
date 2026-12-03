@@ -100,6 +100,57 @@ This guide helps you diagnose and resolve common issues when using the JSON to V
             echo "Type: ${{ typeof(steps.json2vars.outputs.versions_python) }}"
         ```
 
+### A `*-latest` runner moved and a version no longer installs { #a-latest-runner-moved-and-a-version-no-longer-installs }
+
+!!! Note "Symptom"
+
+    A matrix that used to pass starts failing in the **setup step**, often for only
+    some versions or only one OS, without any change in your repository. Typical
+    errors:
+
+    ```text
+    The version '3.14.4' with architecture 'x64' was not found for Ubuntu 26.04.
+    Error: Version "26.04" of Ubuntu is not supported
+    this SDK is not supported by the compiler
+    ```
+
+!!! Note "Cause"
+
+    `ubuntu-latest`, `macos-latest` and `windows-latest` are aliases that GitHub moves
+    to a new OS release over time. A freshly released OS image often has no builds yet
+    for older versions of a language (or for any version), and some setup actions
+    reject an OS version they do not know. json2vars-setter outputs exactly the `os`
+    and version lists in your JSON, so every combination in the matrix is attempted.
+
+!!! Note "Solutions"
+
+    1. **Confirm it is the runner, not your code**: the failing leg dies in the setup
+       step, and the same version passes on another OS. Check the language's
+       availability data, for example
+       [actions/python-versions](https://raw.githubusercontent.com/actions/python-versions/main/versions-manifest.json)
+       (`platform_version` per file) or the
+       [swift.org install API](https://www.swift.org/api/v1/install/releases.json)
+       (`platforms` per release).
+
+    2. **Pin the affected leg to the previous runner** at `runs-on`, keeping the label
+       in your matrix JSON so it still documents what you support:
+
+        ```yaml
+        runs-on: ${{ matrix.os == 'ubuntu-latest' && 'ubuntu-24.04' || matrix.os }}
+        ```
+
+    3. **Or drop / replace the version** in the matrix JSON if newer versions of the
+       same line install fine (e.g. use `3.14.6` instead of `3.14.4`).
+
+    4. **Remove the workaround** once upstream publishes builds for the new OS.
+       Record why it exists and when it can go, as this repository does in
+       [Compatibility Notes](../reference/compatibility-notes.md).
+
+    !!! tip "Catch it early"
+
+        A weekly `schedule:` run of your test workflow surfaces this within a week,
+        even when no pull request touches it.
+
 ### Cache-Related Issues
 
 !!! Note "Symptom"

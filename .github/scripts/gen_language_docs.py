@@ -247,7 +247,24 @@ OS_LABELS = {
     "ubuntu-latest": "Ubuntu",
     "windows-latest": "Windows",
     "macos-latest": "macOS",
+    # pinned labels, used when a workflow maps a `*-latest` label to a fixed runner
+    "ubuntu-26.04": "Ubuntu 26.04",
+    "ubuntu-24.04": "Ubuntu 24.04",
+    "ubuntu-22.04": "Ubuntu 22.04",
+    "macos-26": "macOS 26",
+    "macos-15": "macOS 15",
+    "macos-14": "macOS 14",
+    "windows-2025": "Windows Server 2025",
+    "windows-2022": "Windows Server 2022",
 }
+
+COMPAT_NOTES = "../reference/compatibility-notes.md"
+TROUBLESHOOTING_LATEST = "../examples/troubleshooting.md#a-latest-runner-moved-and-a-version-no-longer-installs"
+
+# `runs-on: ${{ matrix.os == 'ubuntu-latest' && 'ubuntu-24.04' || matrix.os }}`
+_RUNNER_MAP = re.compile(
+    r"matrix\.os\s*==\s*'(?P<label>[^']+)'\s*&&\s*'(?P<runner>[^']+)'"
+)
 
 
 def load_matrix(rel_path: str) -> tuple[list[str], list[str]]:
@@ -316,6 +333,35 @@ def extract_setup_step(lang: Lang) -> str:
     return "\n".join(out)
 
 
+def extract_runner_mapping(lang: Lang) -> dict[str, str]:
+    """Return ``{matrix label: runner CI actually uses}`` for the test job.
+
+    Some example workflows work around an upstream incompatibility by mapping a
+    ``*-latest`` label to a pinned runner at ``runs-on`` (recorded in
+    ``docs/reference/compatibility-notes.md``). The docs must show that, otherwise a
+    reader copying ``ubuntu-latest`` / ``macos-latest`` from the page gets a failing job.
+    """
+    wf = WORKFLOWS / f"{lang.slug}_test.yml"
+    mapping: dict[str, str] = {}
+    for ln in wf.read_text(encoding="utf-8").splitlines():
+        if ln.strip().startswith("#") or "runs-on:" not in ln:
+            continue
+        for m in _RUNNER_MAP.finditer(ln):
+            mapping[m.group("label")] = m.group("runner")
+    return mapping
+
+
+def os_summary(os_list: list[str], mapping: dict[str, str]) -> str:
+    """Human-readable runner list, noting any label CI maps to a pinned runner."""
+    parts = []
+    for o in os_list:
+        label = OS_LABELS.get(o, o)
+        if o in mapping:
+            label += f" (CI: {OS_LABELS.get(mapping[o], mapping[o])})"
+        parts.append(label)
+    return " / ".join(parts)
+
+
 def load_cache() -> dict[str, dict[str, object]]:
     if not CACHE_FILE.exists():
         return {}
@@ -325,6 +371,7 @@ def load_cache() -> dict[str, dict[str, object]]:
 
 def render_page(lang: Lang, cache: dict[str, dict[str, object]]) -> str:
     os_list, versions = load_matrix(lang.matrix)
+    mapping = extract_runner_mapping(lang)
     os_rendered = ", ".join(f"`{o}`" for o in os_list)
     os_human = " / ".join(OS_LABELS.get(o, o) for o in os_list)
     # Pretty-print (indented, multi-line) so the snippet is readable / copy-pasteable.
@@ -364,9 +411,30 @@ def render_page(lang: Lang, cache: dict[str, dict[str, object]]) -> str:
     lines.append("")
     lines.append(os_rendered)
     lines.append("")
+    if mapping:
+        lines.append('!!! warning "The example CI runs some legs on a pinned runner"')
+        lines.append("")
+        lines.append(
+            "    Because of an upstream incompatibility, the example workflow maps these "
+            "matrix labels to a fixed runner at `runs-on`:"
+        )
+        lines.append("")
+        lines.append("    | Matrix label | Runner CI actually uses |")
+        lines.append("    | --- | --- |")
+        for label, runner in mapping.items():
+            lines.append(f"    | `{label}` | `{runner}` |")
+        lines.append("")
+        lines.append(
+            "    Using the matrix label as-is currently fails for this language. Apply the "
+            f"same mapping in your workflow; why, and when it can be removed, is in "
+            f"[Compatibility Notes]({COMPAT_NOTES})."
+        )
+        lines.append("")
     lines.append(
-        "Any GitHub-hosted runner the setup action supports also works - the OS list is "
-        "just the `os` array in your matrix JSON."
+        "The OS list is just the `os` array in your matrix JSON, so other GitHub-hosted "
+        "runners can be used too. Note that `*-latest` labels move to a new OS release "
+        "over time, and the new image may not have builds of every version yet - see "
+        f"[Troubleshooting]({TROUBLESHOOTING_LATEST})."
     )
     lines.append("")
 
@@ -454,7 +522,7 @@ def render_index() -> str:
     lines.append("| --- | --- | --- |")
     for lang in LANGS:
         os_list, _ = load_matrix(lang.matrix)
-        os_human = " / ".join(OS_LABELS.get(o, o) for o in os_list)
+        os_human = os_summary(os_list, extract_runner_mapping(lang))
         action = f"`{lang.action_repo}`" if lang.action_repo else "direct download"
         lines.append(f"| [{lang.display}]({lang.slug}.md) | {os_human} | {action} |")
     lines.append("")

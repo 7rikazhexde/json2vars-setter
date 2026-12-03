@@ -3,6 +3,11 @@
 **Type**: docs / runbook  
 **Status**: resolved (macOS 26 case fixed in PR #618)
 
+> **Promoted to the docs site:** the user-facing version of this runbook is
+> [Troubleshooting → A `*-latest` runner moved and a version no longer installs](../docs/examples/troubleshooting.md#a-latest-runner-moved-and-a-version-no-longer-installs)
+> (#743). This note keeps the repo-internal details (Swift/Zig specifics, Dependabot PR
+> recovery). Since #738, the weekly `schedule:` runs + CI health issue detect this automatically.
+
 ## Problem
 
 When GitHub upgrades `macos-latest` to a new major macOS version, language toolchains

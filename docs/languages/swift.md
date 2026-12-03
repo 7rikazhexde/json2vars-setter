@@ -20,7 +20,17 @@ The example matrix runs on **Ubuntu / macOS**:
 
 `ubuntu-latest`, `macos-latest`
 
-Any GitHub-hosted runner the setup action supports also works - the OS list is just the `os` array in your matrix JSON.
+!!! warning "The example CI runs some legs on a pinned runner"
+
+    Because of an upstream incompatibility, the example workflow maps these matrix labels to a fixed runner at `runs-on`:
+
+    | Matrix label | Runner CI actually uses |
+    | --- | --- |
+    | `ubuntu-latest` | `ubuntu-24.04` |
+
+    Using the matrix label as-is currently fails for this language. Apply the same mapping in your workflow; why, and when it can be removed, is in [Compatibility Notes](../reference/compatibility-notes.md).
+
+The OS list is just the `os` array in your matrix JSON, so other GitHub-hosted runners can be used too. Note that `*-latest` labels move to a new OS release over time, and the new image may not have builds of every version yet - see [Troubleshooting](../examples/troubleshooting.md#a-latest-runner-moved-and-a-version-no-longer-installs).
 
 ## Supported versions
 
