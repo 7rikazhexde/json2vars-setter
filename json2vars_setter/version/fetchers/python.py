@@ -1,17 +1,67 @@
 import os
 import re
-from typing import List, Tuple
+from typing import Dict, FrozenSet, List, Optional, Set, Tuple, cast
 
 import requests
 
 from json2vars_setter.version.core.base import BaseVersionFetcher
 from json2vars_setter.version.core.exceptions import ParseError
+from json2vars_setter.version.core.platform import Platform, normalize_arch
 from json2vars_setter.version.core.utils import (
     JsonObject,
     ReleaseInfo,
     check_github_api,
     setup_logging,
 )
+
+# What actions/setup-python can install: one entry per version with a build per
+# platform / OS release / architecture. Authoritative for platform support.
+PYTHON_VERSIONS_MANIFEST_URL = (
+    "https://raw.githubusercontent.com/actions/python-versions/main/"
+    "versions-manifest.json"
+)
+
+# Manifest platform names -> runner OS family. Linux builds are per Ubuntu release
+# (``platform_version``); macOS / Windows builds run on any OS release. Other
+# platforms (e.g. ``rhel``) have no GitHub-hosted runner and are ignored.
+_MANIFEST_OS = {"linux": "linux", "darwin": "macos", "win32": "windows"}
+
+
+def parse_python_manifest(data: object) -> Dict[str, FrozenSet[Platform]]:
+    """
+    Parse actions/python-versions ``versions-manifest.json``.
+
+    Args:
+        data: The decoded manifest (a list of version entries)
+
+    Returns:
+        Mapping of version (e.g. "3.14.6") to the platforms it has builds for
+    """
+    support: Dict[str, FrozenSet[Platform]] = {}
+    if not isinstance(data, list):
+        return support
+    for entry in data:
+        if not isinstance(entry, dict) or not isinstance(entry.get("version"), str):
+            continue
+        platforms: Set[Platform] = set()
+        files = entry.get("files")
+        for item in files if isinstance(files, list) else []:
+            if not isinstance(item, dict):
+                continue
+            os_name = _MANIFEST_OS.get(str(item.get("platform", "")))
+            arch = normalize_arch(str(item.get("arch", "")))
+            if os_name is None or arch is None:
+                continue
+            os_version = item.get("platform_version") if os_name == "linux" else None
+            if os_name == "linux" and not isinstance(os_version, str):
+                continue
+            platforms.add(
+                Platform(
+                    os=os_name, arch=arch, os_version=cast(Optional[str], os_version)
+                )
+            )
+        support[str(entry["version"])] = frozenset(platforms)
+    return support
 
 
 class PythonVersionFetcher(BaseVersionFetcher):
@@ -20,6 +70,35 @@ class PythonVersionFetcher(BaseVersionFetcher):
     def __init__(self) -> None:
         """Initialize with Python's GitHub repository information"""
         super().__init__("python", "cpython")
+        # Lazily loaded manifest; False marks a failed load (don't retry per version).
+        self._manifest: Optional[Dict[str, FrozenSet[Platform]]] = None
+        self._manifest_failed = False
+
+    def _load_manifest(self) -> Optional[Dict[str, FrozenSet[Platform]]]:
+        """Fetch and parse the setup-python manifest once; None if unavailable."""
+        if self._manifest is None and not self._manifest_failed:
+            try:
+                response = self.session.get(PYTHON_VERSIONS_MANIFEST_URL, timeout=10)
+                response.raise_for_status()
+                self._manifest = parse_python_manifest(response.json())
+            except (requests.exceptions.RequestException, ValueError) as error:
+                self.logger.warning(
+                    "Could not load python-versions manifest: %s", error
+                )
+                self._manifest_failed = True
+        return self._manifest
+
+    def get_platform_support(self, version: str) -> Optional[FrozenSet[Platform]]:
+        """
+        Platforms actions/setup-python has a prebuilt ``version`` for.
+
+        A version missing from the manifest has no build anywhere (empty set);
+        an unreachable manifest makes every version unknown (None).
+        """
+        manifest = self._load_manifest()
+        if manifest is None:
+            return None
+        return manifest.get(version, frozenset())
 
     def _is_stable_tag(self, tag: JsonObject) -> bool:
         """

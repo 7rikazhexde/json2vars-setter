@@ -418,3 +418,14 @@ def test_setup_logging_all_levels(caplog: pytest.LogCaptureFixture) -> None:
 def fixed_clean_version(version: str) -> str:
     cleaned = clean_version(version)
     return cleaned.lstrip(".")
+
+
+def test_release_to_json_omits_unknown_platforms() -> None:
+    """platforms is dropped while unknown and kept once known"""
+    from json2vars_setter.version.core.utils import ReleaseInfo, release_to_json
+
+    release = ReleaseInfo("1.2.3")
+    assert "platforms" not in release_to_json(release)
+    release.platforms = []
+    assert release_to_json(release)["platforms"] == []
+    assert release.platforms == []  # the dataclass itself is untouched

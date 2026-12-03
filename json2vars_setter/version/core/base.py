@@ -1,11 +1,12 @@
 import logging
 import os
 from abc import ABC, abstractmethod
-from typing import List, Optional, Tuple
+from typing import FrozenSet, List, Optional, Tuple
 
 import requests
 
 from json2vars_setter.version.core.exceptions import GitHubAPIError, ParseError
+from json2vars_setter.version.core.platform import Platform, platforms_to_json
 from json2vars_setter.version.core.utils import (
     JsonObject,
     ReleaseInfo,
@@ -177,6 +178,42 @@ class BaseVersionFetcher(ABC):
 
         # By default, latest is first release and stable is the same
         return releases[0], releases[0]
+
+    def get_platform_support(self, version: str) -> Optional[FrozenSet[Platform]]:
+        """
+        Return the platforms ``version`` can be installed on by its setup action.
+
+        Optional hook: fetchers with an availability source (e.g. Python's
+        actions/python-versions manifest) override it. ``None`` means unknown, so
+        the version is never filtered out on platform grounds.
+
+        Args:
+            version: A version string as returned in ``recent_releases``
+
+        Returns:
+            Supported platforms (empty = installable nowhere), or None if unknown
+        """
+        return None
+
+    def annotate_platform_support(self, releases: List[ReleaseInfo]) -> None:
+        """
+        Fill ``ReleaseInfo.platforms`` for each release from ``get_platform_support``.
+
+        A failing lookup is logged and recorded as unknown rather than raised, so
+        platform data can never break a version update.
+
+        Args:
+            releases: Releases to annotate in place
+        """
+        for release in releases:
+            try:
+                support = self.get_platform_support(release.version)
+            except Exception as error:
+                self.logger.warning(
+                    "Platform support lookup failed for %s: %s", release.version, error
+                )
+                support = None
+            release.platforms = None if support is None else platforms_to_json(support)
 
     def fetch_versions(self, recent_count: int = 5) -> VersionInfo:
         """

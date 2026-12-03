@@ -245,3 +245,76 @@ def test_get_stability_criteria_invalid_release_version(
     assert (
         stable.version == "3.11.5"
     )  # Skip invalid and select the correct stable version
+
+
+MANIFEST = [
+    "junk",
+    {"files": []},
+    {
+        "version": "3.14.4",
+        "files": [
+            {"platform": "linux", "platform_version": "24.04", "arch": "x64"},
+            {"platform": "linux", "platform_version": "24.04", "arch": "arm64"},
+            {"platform": "linux", "arch": "x64"},
+            {"platform": "darwin", "arch": "arm64"},
+            {"platform": "win32", "arch": "x64"},
+            {"platform": "win32", "arch": "x86"},
+            {"platform": "win32", "arch": "x64-freethreaded"},
+            {"platform": "rhel", "platform_version": "9", "arch": "x64"},
+            "junk",
+        ],
+    },
+    {"version": "3.14.6", "files": "not-a-list"},
+]
+
+
+def test_parse_python_manifest() -> None:
+    """Linux builds are per Ubuntu release; macOS / Windows any release"""
+    from json2vars_setter.version.core.platform import Platform
+    from json2vars_setter.version.fetchers.python import parse_python_manifest
+
+    parsed = parse_python_manifest(MANIFEST)
+    assert parsed == {
+        "3.14.4": frozenset(
+            {
+                Platform("linux", "x64", "24.04"),
+                Platform("linux", "arm64", "24.04"),
+                Platform("macos", "arm64"),
+                Platform("windows", "x64"),
+            }
+        ),
+        "3.14.6": frozenset(),
+    }
+    assert parse_python_manifest({"not": "a list"}) == {}
+
+
+def test_get_platform_support(
+    python_fetcher: PythonVersionFetcher, mocker: "pytest_mock.MockerFixture"
+) -> None:
+    """The manifest is fetched once; missing versions have no builds"""
+    from json2vars_setter.version.fetchers.python import PYTHON_VERSIONS_MANIFEST_URL
+
+    response = mocker.Mock()
+    response.json.return_value = MANIFEST
+    get = mocker.patch.object(python_fetcher.session, "get", return_value=response)
+
+    support = python_fetcher.get_platform_support("3.14.4")
+    assert support is not None and len(support) == 4
+    assert python_fetcher.get_platform_support("3.0.0") == frozenset()
+    get.assert_called_once_with(PYTHON_VERSIONS_MANIFEST_URL, timeout=10)
+
+
+def test_get_platform_support_unavailable(
+    python_fetcher: PythonVersionFetcher, mocker: "pytest_mock.MockerFixture"
+) -> None:
+    """An unreachable manifest is unknown and not retried per version"""
+    import requests
+
+    get = mocker.patch.object(
+        python_fetcher.session,
+        "get",
+        side_effect=requests.exceptions.ConnectionError("down"),
+    )
+    assert python_fetcher.get_platform_support("3.14.4") is None
+    assert python_fetcher.get_platform_support("3.14.6") is None
+    get.assert_called_once()

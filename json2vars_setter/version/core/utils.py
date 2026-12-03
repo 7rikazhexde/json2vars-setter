@@ -21,6 +21,9 @@ class ReleaseInfo:
     release_date: Optional[str] = None
     prerelease: bool = False
     additional_info: JsonObject = field(default_factory=dict)
+    # Where this version can be installed, as serialized ``Platform`` entries
+    # (see ``version/core/platform.py``). ``None`` = unknown (never filtered).
+    platforms: Optional[List[JsonObject]] = None
 
     def __post_init__(self) -> None:
         """Post-initialization method to clean and standardize version info."""
@@ -64,6 +67,18 @@ class ReleaseInfo:
         raise TypeError(
             f"'>=' not supported between instances of '{self.__class__.__name__}' and '{other.__class__.__name__}'"
         )
+
+
+def release_to_json(release: ReleaseInfo) -> JsonObject:
+    """Serialize a release for the version cache.
+
+    ``platforms`` is omitted while unknown so caches of languages without platform
+    data keep their existing shape.
+    """
+    data: JsonObject = dict(vars(release))
+    if data.get("platforms") is None:
+        data.pop("platforms", None)
+    return data
 
 
 @dataclass
