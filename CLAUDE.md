@@ -309,7 +309,7 @@ or the addition is incomplete:
    `cache-version` too. **Never hardcode a language list** anywhere that the registry
    can supply — derive it, the way `version_cache.py` does.
 3. **Matrix update CLI** — `json2vars_setter/features/matrix_update.py`: add the
-   `--<lang>` argument, the `args.<lang> = args.all` line in the `--all` block, and
+   `--<lang>` argument, the `args.<lang> = args.<lang> or args.all` line in the `--all` block (a per-language flag overrides `--all`), and
    the `if args.<lang>: language_strategies["<lang>"] = ...` wiring.
 4. **Action contract** — `action.yml`: add the `<lang>-strategy` input, the
    `versions_<lang>` output, and the strategy-arg building block. **No per-language

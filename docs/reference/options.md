@@ -16,7 +16,7 @@ For a one-line-per-input summary with defaults, see [Action Inputs](inputs.md).
 | Parameter | Description | Required | Default | Notes |
 |-----------|-------------|:--------:|:-------:|-------|
 | `update-matrix` | Whether to dynamically update the matrix before parsing | ✗ | `false` | Enables the dynamic update feature |
-| `update-strategy` | Default update strategy for all languages | ✗ | - | Valid values: `stable`, `latest`, `both` |
+| `update-strategy` | Default update strategy for all languages | ✗ | - | Valid values: `stable`, `latest`, `both`. A `<lang>-strategy` overrides it for that language |
 | `python-strategy` | Update strategy for Python versions | ✗ | - | Same valid values as `update-strategy` |
 | `nodejs-strategy` | Update strategy for Node.js versions | ✗ | - | Same valid values as `update-strategy` |
 | `ruby-strategy` | Update strategy for Ruby versions | ✗ | - | Same valid values as `update-strategy` |
@@ -114,7 +114,7 @@ Some input parameters have relationships or constraints:
 
 2. **Strategy Hierarchy**:
       - If `update-strategy` is specified, it applies to all languages
-      - Language-specific strategies (e.g., `python-strategy`) are used only when `update-strategy` is not set — the two are not merged
+      - Language-specific strategies (e.g., `python-strategy`) override the global strategy for that language
 
 3. **Cache-Related Dependencies**:
       - `template-only` requires an existing cache file
