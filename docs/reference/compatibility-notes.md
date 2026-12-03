@@ -51,14 +51,14 @@ release yet.
 
 ---
 
-## Swift — Linux runner pinned to `ubuntu-24.04`
+## Swift — Linux runner resolved by `os-resolution`
 
 | Field | Detail |
 |---|---|
 | **Affected runner** | `ubuntu-latest` (= Ubuntu 26.04 as of 2026-11) |
 | **Affected setup action** | `swift-actions/setup-swift@v2.4.0` |
-| **Workaround** | `swift_test.yml` maps `ubuntu-latest` → `ubuntu-24.04` at the `runs-on` level |
-| **Introduced** | PR #738 (2026-12) |
+| **Workaround** | `swift_test.yml` sets [`os-resolution: fallback`](../features/os-compatibility.md#runtime-resolution-os-resolution) on the action, so the `os` output maps `ubuntu-latest` → `ubuntu-24.04` (with a warning); `run_tests` uses `runs-on: ${{ matrix.os }}` |
+| **Introduced** | PR #738 (2026-12) as a hand-written `runs-on` mapping; replaced by `os-resolution` in #750 |
 
 ### Root cause
 
@@ -74,19 +74,21 @@ per `https://www.swift.org/api/v1/install/releases.json`; 26.04 toolchains start
 6.4.0), so switching to another installer would not help for these versions either.
 Found by the weekly drift-detection runs (see CLAUDE.md).
 
-!!! tip "Superseded by `os-resolution`"
-    This hand-written `runs-on` mapping is exactly what the action's
-    [`os-resolution: fallback`](../features/os-compatibility.md#runtime-resolution-os-resolution)
-    does automatically (swift.org availability is one of its data sources). Once
-    `swift_test.yml` uses a released action version that has the input, replace the
-    mapping with `os-resolution: fallback` and `runs-on: ${{ matrix.os }}`.
+`os-resolution` reads that same swift.org data, so it moves the Linux leg off
+`ubuntu-latest` only while the matrix versions lack a 26.04 toolchain, and returns to
+`ubuntu-latest` by itself once they have one. The matrix JSON keeps `ubuntu-latest`.
 
 ### How to restore
 
-1. Confirm swift.org lists an `Ubuntu 26.04` platform for the matrix versions
-   (query the API above), **and** that the setup action in use accepts 26.04.
-2. In `.github/workflows/swift_test.yml`, change `run_tests.runs-on` back to
-   `${{ matrix.os }}` and remove the WORKAROUND comment.
+`os-resolution` judges toolchain availability, not the setup action's own limits:
+`setup-swift@v2.4.0` rejects Ubuntu 26.04 regardless of the toolchain. In practice this
+is tied to the "versions capped at 6.2.1" item above — v2.4.0 cannot install 6.4+
+anyway — so:
+
+1. Move to a setup action that accepts Ubuntu 26.04 (setup-swift v3 stable) and to
+   matrix versions with 26.04 toolchains (6.4+), per the item above.
+2. `os-resolution: fallback` then keeps `ubuntu-latest` on its own; drop the input from
+   `swift_test.yml` if you no longer want the safety net.
 3. Open a PR; CI should pass on `ubuntu-latest`.
 
 ---
