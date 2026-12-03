@@ -7,38 +7,27 @@ The Dynamic Matrix Updater (`matrix_update.py`) automatically updates your matri
 This component eliminates the need for manual version updates in your testing matrices. It fetches language version information from official APIs and updates your matrix JSON file based on specified strategies, ensuring your CI/CD workflows always test against relevant language versions.
 
 ```mermaid
-graph TD
-    Start[json2vars-setter Action] -->|Input Parameters| Condition{update-matrix?}
+flowchart TD
+    S(["json2vars-setter step"]):::start --> Q{{"update-matrix?"}}:::decision
+    Q -->|false| G
+    Q -->|true| R1["Read the JSON file<br/>default: .github/json2vars-setter/<br/>matrix.json"]:::process
+    R1 --> R2["Fetch releases per language"]:::api
+    R2 --> R3["Pick versions by strategy<br/>stable / latest / both"]:::process
+    R3 --> CP{{"compat-policy"}}:::decision
+    CP -->|"none (default)"| W
+    CP -->|"drop-versions / pin-os"| C["Swap non-installable versions<br/>or pin *-latest labels"]:::check
+    C --> W["Write the JSON<br/>(.bak backup; skipped with dry-run)"]:::file
+    W --> G["github_output"]:::process
+    G --> O["GitHub Actions outputs"]:::output
 
-    %% False path - direct JSON parsing
-    Condition -->|false| G[github_output.py]
-
-    %% True path - update then parse
-    Condition -->|true| Step1[Read JSON File<br>#40;If not specified, read in matrix.json#41;]
-    Step1 --> Step2[Fetch from GitHub API]
-    Step2 --> Step3[Filter by Strategy]
-    Step3 --> Step4[Update JSON File]
-    Step4 --> G
-
-    %% Common final step
-    G -->|Set| H[GitHub Actions Outputs]
-
-    %% 中央配置の設定
-    linkStyle default stroke-width:2px
-
-    classDef condition fill:#42a5f5,stroke:#1976d2,stroke-width:1px,color:#fff
-    classDef process fill:#43a047,stroke:#2e7d32,stroke-width:2px,color:#fff
-    classDef api fill:#e91e63,stroke:#c2185b,stroke-width:1px,color:#fff
-    classDef json fill:#ffca28,stroke:#fb8c00,stroke-width:1px,color:#333333
-    classDef output fill:#42a5f5,stroke:#1976d2,stroke-width:1px,color:#fff
-    classDef start fill:#9c27b0,stroke:#6a1b9a,stroke-width:2px,color:#fff
-
-    class Start start
-    class Condition condition
-    class Step2 api
-    class Step1,Step3,G process
-    class Step4 json
-    class H output
+    classDef start fill:#9c27b033,stroke:#9c27b0,stroke-width:2px
+    classDef process fill:#43a04733,stroke:#43a047,stroke-width:2px
+    classDef decision fill:#ff980033,stroke:#ff9800,stroke-width:2px
+    classDef check fill:#00acc133,stroke:#00acc1,stroke-width:2px
+    classDef file fill:#fbc02d33,stroke:#fbc02d,stroke-width:2px
+    classDef api fill:#e91e6333,stroke:#e91e63,stroke-width:2px
+    classDef output fill:#1e88e533,stroke:#1e88e5,stroke-width:2px
+    classDef external fill:#78909c33,stroke:#78909c,stroke-width:2px
 ```
 
 ## Features
@@ -240,30 +229,33 @@ When you set `update-matrix: 'true'`, the action performs these steps internally
 7. **Set Outputs**: The values from the JSON file are set as GitHub Actions outputs
 
 ```mermaid
+---
+config:
+  sequence:
+    width: 120
+    actorMargin: 30
+---
 sequenceDiagram
-    participant Workflow as GitHub Workflow
-    participant Action as json2vars-setter
-    participant Updater as matrix_update.py
-    participant Parser as github_output.py
-    participant API as Language APIs
-    participant File as matrix.json
+    participant WF as Workflow
+    participant MU as matrix_update
+    participant API as Version APIs
+    participant JS as matrix.json
 
-    Workflow->>Action: Run with update-matrix: 'true'
-    Action->>Updater: Execute with strategies
-    Updater->>File: Read existing config
-
-    loop For each language
-        Updater->>API: Fetch version info
-        API->>Updater: Return versions
-        Updater->>Updater: Filter by strategy
+    WF->>MU: update-matrix: 'true'
+    MU->>JS: read
+    loop each language
+        MU->>API: fetch releases
+        API-->>MU: versions
+        MU->>MU: pick by strategy
     end
-
-    Updater->>File: Backup original (if not dry-run)
-    Updater->>File: Update with new versions
-    Updater->>Action: Return control
-    Action->>Parser: Execute with updated JSON
-    Parser->>File: Read updated JSON
-    Parser->>Workflow: Set GitHub outputs
+    opt compat-policy is not none
+        MU->>API: platform availability
+        MU->>MU: swap versions / pin os
+    end
+    opt not dry-run
+        MU->>JS: backup (.bak) + write
+    end
+    Note over WF,JS: github_output then sets the outputs
 ```
 
 ## Supported Languages

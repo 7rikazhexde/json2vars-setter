@@ -34,7 +34,7 @@ By centralizing your configuration in JSON files, you gain the ability to easily
 - **Dynamic Version Management**: Automatically update your testing matrix with latest language versions from official sources
 - **Version Caching**: Cache version information to reduce API calls and improve workflow performance
 - **OS-Aware Matrices**: Optionally check every OS × version combination when generating or updating the matrix (`compat-policy`), and resolve `*-latest` runner labels at run time (`os-resolution`), so a moving `*-latest` runner doesn't break CI
-- **Support for Multiple Languages**: Compatible with Python, Ruby, Node.js, Go, Rust, PHP, .NET (C#), Java, Deno, Bun, Zig, Elixir, Dart, and Swift
+- **Support for Multiple Languages**: Compatible with Python, Ruby, Node.js, Go, Rust, PHP, .NET (C#), Java, Deno, Bun, Zig, Elixir, Dart, Swift, Julia, Crystal, Haskell, OCaml, Kotlin, Flutter, and the Clang/LLVM and GCC C++ compilers
 - **Flexible Configuration**: Maintain a single source of truth for your matrix testing environments
 
 ## Supported Matrix Components
@@ -125,35 +125,36 @@ jobs:
 
 ## Components
 
-The action consists of three main components that work together to provide a powerful, flexible solution:
+The action consists of three main components, plus an optional OS-aware compatibility layer, that work together to provide a powerful, flexible solution:
 
 ```mermaid
-graph TD
-    subgraph "JSON to Variables Setter"
-        A[JSON to Variables Parser ] -->|Reads| B[Matrix JSON File]
-        A -->|Sets| C[GitHub Actions Outputs]
+flowchart TD
+    API["Version sources<br/>GitHub tags, release APIs"]:::api
+    U["Dynamic Update<br/>update-matrix (optional)"]:::process
+    V["Version Cache<br/>use-cache (optional)"]:::process
+    C["compat-policy<br/>drop-versions / pin-os"]:::check
+    J[("Matrix JSON")]:::file
+    P["JSON to Variables<br/>always runs"]:::process
+    R["os-resolution<br/>fallback / pin"]:::check
+    O["Outputs<br/>os, versions_*, ..."]:::output
+    W["Workflow jobs<br/>fromJson(...)"]:::external
 
-        D[Dynamic Matrix Updater] -->|Updates| B
-        D -->|Fetches from| E[GitHub API]
+    API --> U & V
+    U & V --> C
+    C -->|writes| J
+    J -->|read| P
+    P --> R
+    R --> O
+    O --> W
 
-        F[Version Cache Manager] -->|Caches| G[Version Information]
-        F -->|Fetches from| E
-        F -->|Generates| B
-    end
-
-    C -->|Used by| I[GitHub Workflows]
-
-    classDef core fill:#43a047,stroke:#2e7d32,stroke-width:2px,color:#fff
-    classDef file fill:#ffca28,stroke:#fb8c00,stroke-width:1px,color:#333333
-    classDef output fill:#42a5f5,stroke:#1976d2,stroke-width:1px
-    classDef external fill:#78909c,stroke:#546e7a,stroke-width:1px
-    classDef api fill:#e91e63,stroke:#c2185b,stroke-width:1px,color:#fff
-
-    class A,D,F core
-    class B,G file
-    class C output
-    class I external
-    class E api
+    classDef start fill:#9c27b033,stroke:#9c27b0,stroke-width:2px
+    classDef process fill:#43a04733,stroke:#43a047,stroke-width:2px
+    classDef decision fill:#ff980033,stroke:#ff9800,stroke-width:2px
+    classDef check fill:#00acc133,stroke:#00acc1,stroke-width:2px
+    classDef file fill:#fbc02d33,stroke:#fbc02d,stroke-width:2px
+    classDef api fill:#e91e6333,stroke:#e91e63,stroke-width:2px
+    classDef output fill:#1e88e533,stroke:#1e88e5,stroke-width:2px
+    classDef external fill:#78909c33,stroke:#78909c,stroke-width:2px
 ```
 
 1. **JSON to Variables Parser** (`github_output.py`): Core component that parses JSON and converts it to GitHub Actions outputs. Makes your configuration data accessible throughout your workflow.
@@ -161,6 +162,8 @@ graph TD
 2. **Dynamic Matrix Updater** (`matrix_update.py`): Updates your matrix configuration with the latest or stable language versions. Ensures your CI/CD tests run against current language versions without manual updates.
 
 3. **Version Cache Manager** (`version_cache.py`): Manages cached version information to optimize API usage. Reduces external API calls by intelligently caching data, improving workflow performance and reliability.
+
+4. **OS / Version Compatibility** (`compat/`): Optional checks that every OS × version combination installs - `compat-policy` when the matrix JSON is generated or updated, `os-resolution` when the `os` output is produced at run time. See [OS / Version Compatibility](features/os-compatibility.md).
 
 ## Learn More
 

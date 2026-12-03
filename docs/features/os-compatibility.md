@@ -21,6 +21,30 @@ json2vars-setter offers two complementary options:
 | [`compat-policy`](#policies) | When a matrix JSON is **generated or updated** (`use-cache`, `update-matrix`) | The JSON written (versions or `os` labels) |
 | [`os-resolution`](#runtime-resolution-os-resolution) | **Every run**, when the `os` output is produced | Only the `os` output — the JSON file is never modified |
 
+```mermaid
+flowchart TD
+    subgraph gen ["When the JSON is generated / updated"]
+        G1["use-cache / update-matrix"]:::process --> G2["compat-policy<br/>drop-versions / pin-os"]:::check
+    end
+    G2 -->|writes| J[("Matrix JSON<br/>os x versions")]:::file
+    J -->|"every run"| P["github_output"]:::process
+    subgraph run ["At run time"]
+        P --> R["os-resolution<br/>fallback / pin"]:::check
+    end
+    R -->|"os output only"| O["Matrix jobs<br/>runs-on: matrix.os"]:::output
+    D[("Availability data<br/>python-versions manifest,<br/>swift.org, runner-images")]:::api -.-> G2
+    D -.-> R
+
+    classDef start fill:#9c27b033,stroke:#9c27b0,stroke-width:2px
+    classDef process fill:#43a04733,stroke:#43a047,stroke-width:2px
+    classDef decision fill:#ff980033,stroke:#ff9800,stroke-width:2px
+    classDef check fill:#00acc133,stroke:#00acc1,stroke-width:2px
+    classDef file fill:#fbc02d33,stroke:#fbc02d,stroke-width:2px
+    classDef api fill:#e91e6333,stroke:#e91e63,stroke-width:2px
+    classDef output fill:#1e88e533,stroke:#1e88e5,stroke-width:2px
+    classDef external fill:#78909c33,stroke:#78909c,stroke-width:2px
+```
+
 Use `compat-policy` to keep the committed JSON correct, and `os-resolution` to stay
 safe when a `*-latest` alias moves **after** the JSON was written, without a PR.
 
