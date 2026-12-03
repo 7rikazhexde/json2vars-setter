@@ -1,0 +1,140 @@
+name: Sample - OS Resolution (*-latest safety)
+
+# A runnable demonstration of `os-resolution`: keep writing `ubuntu-latest` in the
+# matrix JSON, and let the action swap it for a runner every listed version can be
+# installed on - at run time, without editing the JSON.
+#
+# examples/showcase/os-resolution/matrix.json deliberately lists Python 3.14.4, which
+# has no Ubuntu 26.04 (= ubuntu-latest) build in actions/python-versions. Without
+# resolution the ubuntu-latest x 3.14.4 leg fails in setup-python; with
+# `os-resolution: fallback` the os output becomes ubuntu-24.04 (with a warning), and
+# every leg installs. macos-latest is fine for both versions, so it is kept.
+# The `pin` mode is shown too (concrete labels for reproducible runs).
+# See examples/showcase/os-resolution/README.md.
+
+on:
+  # Weekly run keeps the badge fresh and re-checks the resolution against the
+  # current runner images; cron staggered per the policy in CLAUDE.md.
+  schedule:
+    - cron: '17 4 * * 1'
+  pull_request:
+    branches:
+      - 'main'
+    paths:
+      - 'examples/showcase/os-resolution/**'
+      - '.github/workflows/sample_os_resolution.yml'
+  workflow_dispatch:
+
+# Opt JavaScript actions into Node.js 24 (deprecation of Node 20 on runners).
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+
+permissions:
+  contents: read
+
+jobs:
+  set_variables:
+    runs-on: ubuntu-latest
+    outputs:
+      os: ${{ steps.fallback.outputs.os }}
+      versions_python: ${{ steps.fallback.outputs.versions_python }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # The JSON as written (os-resolution defaults to none) - for comparison.
+      - name: Parse as-is (no resolution)
+        id: raw
+        uses: 7rikazhexde/json2vars-setter@v2.0.0
+        with:
+          json-file: examples/showcase/os-resolution/matrix.json
+
+      # What the test matrix uses: *-latest labels resolved only where needed.
+      - name: Parse with os-resolution fallback
+        id: fallback
+        uses: 7rikazhexde/json2vars-setter@v2.0.0
+        with:
+          json-file: examples/showcase/os-resolution/matrix.json
+          os-resolution: fallback
+
+      # Reproducible variant: every alias becomes the concrete label it points to.
+      - name: Parse with os-resolution pin
+        id: pin
+        uses: 7rikazhexde/json2vars-setter@v2.0.0
+        with:
+          json-file: examples/showcase/os-resolution/matrix.json
+          os-resolution: pin
+
+      - name: Compare the os outputs
+        env:
+          RAW: ${{ steps.raw.outputs.os }}
+          FALLBACK: ${{ steps.fallback.outputs.os }}
+          PIN: ${{ steps.pin.outputs.os }}
+        run: |
+          {
+            echo "### os output per os-resolution mode"
+            echo ""
+            echo "| Mode | os |"
+            echo "|---|---|"
+            echo "| none (as written) | \`${RAW}\` |"
+            echo "| fallback | \`${FALLBACK}\` |"
+            echo "| pin | \`${PIN}\` |"
+          } >> "${GITHUB_STEP_SUMMARY}"
+          echo "none:     ${RAW}"
+          echo "fallback: ${FALLBACK}"
+          echo "pin:      ${PIN}"
+
+  # Every OS x version leg from the resolved output must install and run.
+  test:
+    needs: set_variables
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: ${{ fromJson(needs.set_variables.outputs.os) }}
+        python-version: ${{ fromJson(needs.set_variables.outputs.versions_python) }}
+    steps:
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Show it works
+        shell: bash
+        run: |
+          python -c "import platform, sys; print(sys.version, '|', platform.platform())"
+          echo "runner label: ${{ matrix.os }}"
+
+  update_badge:
+    needs: test
+    runs-on: ubuntu-latest
+    if: always()
+    steps:
+      - name: Determine status and color
+        id: status
+        shell: bash
+        run: |
+          case "${{ needs.test.result }}" in
+            success)   status=passing;   color=2ea44f ;;
+            failure)   status=failing;   color=cf222e ;;
+            cancelled) status=cancelled; color=808080 ;;
+            skipped)   status=skipped;   color=808080 ;;
+            *)         status=pending;   color=dbab09 ;;
+          esac
+          echo "status=$status" >> "$GITHUB_OUTPUT"
+          echo "color=$color" >> "$GITHUB_OUTPUT"
+
+      - name: Create badge
+        uses: schneegans/dynamic-badges-action@28b0fa8bdeb46170ac397105ece0c1fe58f68910 # v1.9.0
+        continue-on-error: true
+        with:
+          auth: ${{ secrets.GIST_TOKEN }}
+          gistID: 72141dea269670563f12ddbcd5d57133
+          filename: sample-os-resolution-badge.json
+          label: "Sample: OS Resolution"
+          message: ${{ steps.status.outputs.status }}
+          color: ${{ steps.status.outputs.color }}
+          labelColor: "24292f"
+          style: "flat"
+          namedLogo: "github"
+          logoColor: "white"
