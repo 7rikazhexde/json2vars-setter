@@ -57,7 +57,7 @@ _Cache last updated: 2026-12-03T04:50:42.945238._
     compiler: llvm-${{ matrix.clang-version }}
 ```
 
-> **Note:** `aminya/setup-cpp` is the de-facto cross-platform compiler installer (no official Clang setup action exists); it exports `CC`/`CXX` pointing at the installed LLVM clang. The C++ *standard* (`-std=c++20`, ...) is a static list you hand-write in the matrix JSON - it needs no fetcher.
+> **Note:** `aminya/setup-cpp` is the de-facto cross-platform compiler installer (no official Clang setup action exists); it exports `CC`/`CXX` pointing at the installed LLVM clang. The C++ _standard_ (`-std=c++20`, ...) is a static list you hand-write in the matrix JSON - it needs no fetcher.
 
 ## References
 
