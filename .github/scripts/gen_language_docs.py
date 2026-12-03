@@ -351,6 +351,24 @@ def extract_runner_mapping(lang: Lang) -> dict[str, str]:
     return mapping
 
 
+_OS_RESOLUTION = re.compile(r"^\s*os-resolution:\s*['\"]?(?P<mode>\w+)")
+
+
+def extract_os_resolution(lang: Lang) -> str | None:
+    """Return the ``os-resolution`` mode the example workflow passes, if any.
+
+    With ``fallback`` / ``pin`` the action itself may swap a ``*-latest`` label for a
+    pinned runner at run time, so the page should say the CI runner can differ from
+    the matrix label (replacing the hand-written ``runs-on`` mapping case).
+    """
+    wf = WORKFLOWS / f"{lang.slug}_test.yml"
+    for ln in wf.read_text(encoding="utf-8").splitlines():
+        m = _OS_RESOLUTION.match(ln)
+        if m and m.group("mode") != "none":
+            return m.group("mode")
+    return None
+
+
 def os_summary(os_list: list[str], mapping: dict[str, str]) -> str:
     """Human-readable runner list, noting any label CI maps to a pinned runner."""
     parts = []
@@ -427,6 +445,20 @@ def render_page(lang: Lang, cache: dict[str, dict[str, object]]) -> str:
         lines.append(
             "    Using the matrix label as-is currently fails for this language. Apply the "
             f"same mapping in your workflow; why, and when it can be removed, is in "
+            f"[Compatibility Notes]({COMPAT_NOTES})."
+        )
+        lines.append("")
+    resolution = extract_os_resolution(lang)
+    if resolution:
+        lines.append('!!! tip "The example CI resolves `*-latest` labels at run time"')
+        lines.append("")
+        lines.append(
+            f"    The example workflow sets `os-resolution: {resolution}`, so when a "
+            "listed version has no build for the OS release a `*-latest` label currently "
+            "points to, the action outputs a pinned runner for that label instead (with "
+            "a warning) - the matrix JSON is unchanged. Use the same input in your "
+            "workflow; see [OS / Version Compatibility]"
+            "(../features/os-compatibility.md#runtime-resolution-os-resolution) and "
             f"[Compatibility Notes]({COMPAT_NOTES})."
         )
         lines.append("")

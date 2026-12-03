@@ -20,15 +20,9 @@ The example matrix runs on **Ubuntu / macOS**:
 
 `ubuntu-latest`, `macos-latest`
 
-!!! warning "The example CI runs some legs on a pinned runner"
+!!! tip "The example CI resolves `*-latest` labels at run time"
 
-    Because of an upstream incompatibility, the example workflow maps these matrix labels to a fixed runner at `runs-on`:
-
-    | Matrix label | Runner CI actually uses |
-    | --- | --- |
-    | `ubuntu-latest` | `ubuntu-24.04` |
-
-    Using the matrix label as-is currently fails for this language. Apply the same mapping in your workflow; why, and when it can be removed, is in [Compatibility Notes](../reference/compatibility-notes.md).
+    The example workflow sets `os-resolution: fallback`, so when a listed version has no build for the OS release a `*-latest` label currently points to, the action outputs a pinned runner for that label instead (with a warning) - the matrix JSON is unchanged. Use the same input in your workflow; see [OS / Version Compatibility](../features/os-compatibility.md#runtime-resolution-os-resolution) and [Compatibility Notes](../reference/compatibility-notes.md).
 
 The OS list is just the `os` array in your matrix JSON, so other GitHub-hosted runners can be used too. Note that `*-latest` labels move to a new OS release over time, and the new image may not have builds of every version yet - see [Troubleshooting](../examples/troubleshooting.md#a-latest-runner-moved-and-a-version-no-longer-installs).
 

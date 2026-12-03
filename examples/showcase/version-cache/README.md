@@ -16,7 +16,7 @@ pointed at the repository's cache file
 ([`.github/json2vars-setter/cache/version_cache.json`](../../../.github/json2vars-setter/cache/version_cache.json)):
 
 ```yaml
-- uses: 7rikazhexde/json2vars-setter@v1.9.1
+- uses: 7rikazhexde/json2vars-setter@v2.0.0
   with:
     json-file: examples/showcase/version-cache/matrix.json
     use-cache: 'true'
@@ -24,12 +24,25 @@ pointed at the repository's cache file
     cache-max-age: '3650'  # treat the cache as fresh -> no API call (a cache HIT)
     output-count: '3'      # newest 3 cached versions per language
     cache-file: .github/json2vars-setter/cache/version_cache.json
+    compat-policy: 'drop-versions'  # only versions that install on every `os` label
   env:
     GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 ```
 
-The `test` job then fans out over **three** Python versions and a `node_check` job
-uses the newest cached Node.js — all from that one cache, with no API requests.
+The `test` job then fans out over the `os` list × **three** Python versions and a
+`node_check` job uses the newest cached Node.js — all from that one cache, with no API
+requests.
+
+### `compat-policy`: only installable versions
+
+The cache records, per release, which runners it can be installed on (Python:
+actions/python-versions). With **`compat-policy: 'drop-versions'`**, versions that have
+no build for a label in `os` are skipped **before** `output-count` is applied, so the
+matrix holds the newest *installable* versions. That is why the `test` job can simply
+use `runs-on: ${{ matrix.os }}` with `ubuntu-latest`: a cached patch release without an
+Ubuntu 26.04 build (e.g. Python 3.14.4) never reaches the matrix. Anything dropped is
+listed in the job summary. See
+[OS / Version Compatibility](https://7rikazhexde.github.io/json2vars-setter/features/os-compatibility/).
 
 ### The `cache-max-age` knob (cache hit vs. refresh)
 

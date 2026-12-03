@@ -30,6 +30,7 @@ jobs:
   set_variables:
     runs-on: ubuntu-latest
     outputs:
+      os: ${{ steps.json2vars.outputs.os }}
       versions_python: ${{ steps.json2vars.outputs.versions_python }}
       versions_nodejs: ${{ steps.json2vars.outputs.versions_nodejs }}
     steps:
@@ -48,6 +49,12 @@ jobs:
           # auto-refresh the cache from the API once it is older than N days.
           cache-max-age: '3650'
           output-count: '3'   # newest 3 cached versions per language
+          # Only keep versions that install on every `os` label in the JSON, checked
+          # against the per-release platform data in the cache (before output-count).
+          # This is what lets the test job run on ubuntu-latest as-is: a cached patch
+          # release without an Ubuntu 26.04 build (e.g. Python 3.14.4) is skipped
+          # instead of failing in setup-python.
+          compat-policy: 'drop-versions'
           cache-file: .github/json2vars-setter/cache/version_cache.json
         env:
           # Not used on the cache-hit path, but required whenever the cache is stale
@@ -57,14 +64,13 @@ jobs:
   # Many Python versions, all sourced from the cache, zero API calls.
   test:
     needs: set_variables
-    # Pinned (not ubuntu-latest): the cache intentionally serves older patch releases,
-    # and actions/python-versions only publishes Ubuntu 26.04 (= ubuntu-latest) builds
-    # from 3.14.6 onward, so e.g. 3.14.4/3.14.5 fail to install there. 24.04 has builds
-    # for every cached version.
-    runs-on: ubuntu-24.04
+    # Runs on the `os` from the JSON (ubuntu-latest) - no hand-pinned runner needed,
+    # because compat-policy above only emitted versions that install there.
+    runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
+        os: ${{ fromJson(needs.set_variables.outputs.os) }}
         python-version: ${{ fromJson(needs.set_variables.outputs.versions_python) }}
     steps:
       - name: Set up Python ${{ matrix.python-version }}

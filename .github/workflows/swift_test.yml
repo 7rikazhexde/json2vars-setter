@@ -41,6 +41,13 @@ jobs:
         uses: 7rikazhexde/json2vars-setter@v2.0.0
         with:
           json-file: examples/swift/swift_project_matrix.json
+          # ubuntu-latest is Ubuntu 26.04, for which swift.org publishes no toolchain
+          # for the matrix versions (6.2 / 6.2.1; 26.04 builds start at 6.4.0).
+          # `fallback` swaps it for the newest Ubuntu runner that has them (24.04) in
+          # the `os` output only, with a warning; the JSON keeps ubuntu-latest. It
+          # reverts to ubuntu-latest by itself once the versions install there.
+          # See: docs/reference/compatibility-notes.md - "Swift - Linux runner"
+          os-resolution: fallback
 
       - name: Debug output values
         run: |
@@ -61,12 +68,8 @@ jobs:
       matrix:
         os: ${{ fromJson(needs.set_variables.outputs.os) }}
         swift-version: ${{ fromJson(needs.set_variables.outputs.versions_swift) }}
-    # WORKAROUND: ubuntu-latest is Ubuntu 26.04, for which swift.org publishes no Swift
-    # toolchain yet (every release, incl. 6.3.3, ships 22.04/24.04 only) and
-    # setup-swift@v2.4.0 rejects it outright. Run the Linux leg on ubuntu-24.04; the
-    # matrix JSON keeps ubuntu-latest as the declared platform.
-    # See: docs/reference/compatibility-notes.md — "Swift — Linux runner pinned to ubuntu-24.04"
-    runs-on: ${{ matrix.os == 'ubuntu-latest' && 'ubuntu-24.04' || matrix.os }}
+    # matrix.os is already resolved by os-resolution in set_variables.
+    runs-on: ${{ matrix.os }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
