@@ -1,6 +1,7 @@
 # Command Options Reference
 
 This page provides a comprehensive reference for all configuration options available in the JSON to Variables Setter action.
+For a one-line-per-input summary with defaults, see [Action Inputs](inputs.md).
 
 ## Input Parameters
 
@@ -100,7 +101,7 @@ This page provides a comprehensive reference for all configuration options avail
 The dynamic update feature supports three different strategies:
 
 - **`stable`**: Include only stable versions (recommended for production)
-- **`latest`**: Include only the latest versions, including pre-releases (for testing cutting-edge features)
+- **`latest`**: Include only the newest release (for testing cutting-edge features; pre-releases are never selected)
 - **`both`**: Include both stable and latest versions (for maximum compatibility testing)
 
 ### Input Relationships and Constraints
@@ -113,7 +114,7 @@ Some input parameters have relationships or constraints:
 
 2. **Strategy Hierarchy**:
       - If `update-strategy` is specified, it applies to all languages
-      - Language-specific strategies (e.g., `python-strategy`) override the global strategy
+      - Language-specific strategies (e.g., `python-strategy`) are used only when `update-strategy` is not set — the two are not merged
 
 3. **Cache-Related Dependencies**:
       - `template-only` requires an existing cache file

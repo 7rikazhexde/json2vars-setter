@@ -157,6 +157,8 @@ Depending on the inputs you set, it can also **generate or update that JSON befo
 | Keep only installable OS × version combinations | `compat-policy` (with either of the above) | Non-installable versions are dropped / swapped, or `*-latest` labels pinned ([OS / Version Compatibility](https://7rikazhexde.github.io/json2vars-setter/features/os-compatibility/)) |
 | Stay safe when a `*-latest` runner moves | `os-resolution` | Only the `os` output is adjusted at run time; the JSON is not modified |
 
+Every input with its default and meaning: **[Action Inputs](https://7rikazhexde.github.io/json2vars-setter/reference/inputs/)**.
+
 The diagram shows everything that *can* run. Only **JSON to Variables** always runs; the other steps run only when their input is set.
 
 <p align="center">
@@ -179,6 +181,8 @@ The diagram source is [`mermaid/diagram.mmd`](mermaid/diagram.mmd) (the same dia
 ## Documentation
 
 For detailed information, please check the [Documentation Site](https://7rikazhexde.github.io/json2vars-setter/).
+
+- **All `with:` inputs, their defaults and meaning at a glance:** [Action Inputs](https://7rikazhexde.github.io/json2vars-setter/reference/inputs/)
 
 The documentation includes:
 - Getting Started guide
