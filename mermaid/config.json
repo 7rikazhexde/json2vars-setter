@@ -1,5 +1,8 @@
 {
     "fontFamily": "arial, sans-serif",
-    "wrap": true,
-    "theme": "dark"
+    "htmlLabels": false,
+    "flowchart": {
+        "useMaxWidth": false,
+        "htmlLabels": false
+    }
 }

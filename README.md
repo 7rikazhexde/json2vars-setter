@@ -145,13 +145,22 @@ jobs:
 
 ## Components
 
-The action consists of three main components that work together to provide a powerful, flexible solution:
+The action consists of three main components, plus an optional OS-aware compatibility layer, that work together to provide a powerful, flexible solution:
 
-<img src="./mermaid/diagram.svg" alt="Mermaid Diagram" width="1200">
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="./mermaid/diagram-dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset="./mermaid/diagram-light.svg">
+    <img src="./mermaid/diagram-light.svg" alt="Components: version sources feed the optional Dynamic Update / Version Cache, compat-policy checks what they write to the matrix JSON, JSON to Variables reads it, os-resolution adjusts the os output, and workflow jobs consume the outputs" width="500">
+  </picture>
+</p>
 
-1. **JSON to Variables Parser**: Core component that parses JSON and converts it to GitHub Actions outputs
-2. **Dynamic Matrix Updater**: Updates your matrix configuration with the latest or stable language versions
-3. **Version Cache Manager**: Manages cached version information to optimize API usage
+1. **JSON to Variables Parser**: Core component that parses JSON and converts it to GitHub Actions outputs (always runs)
+2. **Dynamic Matrix Updater**: Updates your matrix configuration with the latest or stable language versions (`update-matrix`)
+3. **Version Cache Manager**: Manages cached version information to optimize API usage (`use-cache`)
+4. **OS / Version Compatibility**: Optional checks that every OS × version combination installs — `compat-policy` when the matrix JSON is generated or updated, `os-resolution` when the `os` output is produced at run time
+
+The diagram source is [`mermaid/diagram.mmd`](mermaid/diagram.mmd) (the same diagram as the docs' Components section); regenerate the SVGs with `mermaid/mmd-transparent.sh diagram.mmd diagram`.
 
 ## Documentation
 
