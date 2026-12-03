@@ -270,6 +270,19 @@ the data layer, consumed by the generation pre-check and runtime OS resolution):
   (cached / bundled runner labels). Tests that mock `args` must set
   `args.compat_policy = "none"`, otherwise a `MagicMock` policy triggers a real
   runner-label fetch.
+- **`compat/resolution.py`** — the `os-resolution` input (`none` default / `fallback` /
+  `pin`): at **run time**, `github_output.py` rewrites only the `os` *output* (never the
+  JSON). `live_index` asks each fetcher's `get_platform_support` directly for the JSON's
+  versions (no cache); `fallback` reuses `policy.pin_os`, `pin` additionally maps the
+  remaining aliases to `concrete_label` (`ubuntu-latest` -> `ubuntu-26.04`, reported as a
+  note, not a warning). Problems print `::warning title=os-resolution::...`; any
+  exception passes `os` through unchanged — the step must never fail because of
+  resolution. `github_output.OS_RESOLUTION_CHOICES` mirrors `OsResolution.CHOICES` so
+  plain parsing doesn't import the fetchers (a test keeps them equal).
+- **Version specs** go through `platform.lookup_support`: an exact release uses its own
+  builds; a partial spec (`3.13`) is the **union** over that line (setup actions pick
+  the newest release with a build *per runner* — e.g. source-only security releases
+  like Python 3.13.18 are Linux-only); non-numeric specs are unknown.
 
 ### Entry Points
 

@@ -62,6 +62,7 @@ This page provides a comprehensive reference for all configuration options avail
 | Parameter | Description | Required | Default | Notes |
 |-----------|-------------|:--------:|:-------:|-------|
 | `compat-policy` | OS × version compatibility check when the matrix is generated (`use-cache`) or updated (`update-matrix`) | ✗ | `none` | Valid values: `none`, `drop-versions`, `pin-os`. Changes are listed in the job summary. See [OS / Version Compatibility](../features/os-compatibility.md) |
+| `os-resolution` | Resolve `*-latest` labels in the `os` output at run time (the JSON file is not modified) | ✗ | `none` | Valid values: `none`, `fallback`, `pin`. Never fails the step. See [Runtime resolution](../features/os-compatibility.md#runtime-resolution-os-resolution) |
 
 ## Output Variables
 

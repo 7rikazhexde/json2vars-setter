@@ -55,21 +55,29 @@ class CompatReport:
     """Collects every dropped version / replaced label with its reason."""
 
     lines: List[str] = field(default_factory=list)
+    # Informational changes that aren't a compatibility problem (e.g. an alias
+    # pinned on request); summarized but not warned about.
+    notes: List[str] = field(default_factory=list)
 
     def add(self, message: str) -> None:
-        """Record one change (also logged as a warning)."""
+        """Record one change made because of a compatibility problem (warning)."""
         self.lines.append(message)
         logger.warning(message)
 
+    def note(self, message: str) -> None:
+        """Record an informational change."""
+        self.notes.append(message)
+        logger.info(message)
+
     def write_summary(self, title: str = SUMMARY_TITLE) -> None:
         """Append the collected changes to the GitHub Actions job summary."""
-        if not self.lines:
+        if not self.lines and not self.notes:
             logger.info("compat: every OS x version combination is installable")
             return
         summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
         if not summary_path:
             return
-        body = "".join(f"- {line}\n" for line in self.lines)
+        body = "".join(f"- {line}\n" for line in [*self.lines, *self.notes])
         with open(summary_path, "a", encoding="utf-8") as summary:
             summary.write(f"### {title}\n\n{body}\n")
 

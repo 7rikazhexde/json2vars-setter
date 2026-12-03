@@ -198,6 +198,14 @@ For direct access to specific array elements:
     echo "First Python version: ${{ fromJson(steps.json2vars.outputs.versions_python)[0] }}"
 ```
 
+## Resolving `*-latest` labels in the `os` output
+
+By default the `os` output is exactly the `os` list in your JSON. With
+`os-resolution: fallback` (or `pin`), json2vars-setter replaces a moving `*-latest`
+label in the **output** with a pinned label when a listed version can't be installed
+on the release the alias currently points to — your JSON file is never modified. See
+[Runtime resolution](os-compatibility.md#runtime-resolution-os-resolution).
+
 ## Considerations
 
 - **Variable Size Limits**: GitHub Actions has limits on environment variable sizes

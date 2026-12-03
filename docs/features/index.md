@@ -43,6 +43,7 @@ The core component of the action. It reads a JSON configuration file and convert
 - Support for nested structures with appropriate naming conventions
 - Efficient handling of array data for matrix strategies
 - Convert complex data structures into workflow-friendly formats
+- Optionally resolve `*-latest` labels in the `os` output at run time (`os-resolution`)
 
 [Learn more about JSON to Variables](json-to-variables.md)
 
@@ -79,7 +80,9 @@ Manages version information cache to optimize API usage and workflow performance
 
 Checks every OS × version combination against official availability data (the
 runner-images label table, actions/python-versions, swift.org) when a matrix is
-generated or updated, so moving `*-latest` runners don't break the matrix.
+generated or updated (`compat-policy`), and resolves `*-latest` labels in the `os`
+output at run time (`os-resolution`), so moving `*-latest` runners don't break the
+matrix.
 
 [Learn more about OS / Version Compatibility](os-compatibility.md)
 

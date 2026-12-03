@@ -1,4 +1,5 @@
 import json
+import logging
 import os
 import sys
 from typing import Dict, List, Optional
@@ -96,22 +97,102 @@ def print_output_summary(data: object) -> None:
             print(f"  {key}: {value}")
 
 
+OS_RESOLUTION_FLAG = "--os-resolution"
+# Mirrors compat.resolution.OsResolution.CHOICES (kept here so plain parsing doesn't
+# import the fetchers; a test asserts the two stay equal).
+OS_RESOLUTION_CHOICES = ("none", "fallback", "pin")
+
+
+def resolve_os_output(data: object, mode: str) -> object:
+    """
+    Apply ``os-resolution`` to the ``os`` list (the JSON file is not modified).
+
+    Never raises: if anything goes wrong (network, unexpected data), the data is
+    returned unchanged and a workflow warning is printed, so the step can't fail
+    because of resolution.
+
+    Args:
+        data: The parsed JSON
+        mode: ``none`` / ``fallback`` / ``pin`` (see ``compat/resolution.py``)
+
+    Returns:
+        The data, with ``os`` replaced by the resolved labels when applicable
+    """
+    if mode == "none" or not isinstance(data, dict):
+        return data
+    os_value = data.get("os")
+    if not isinstance(os_value, list) or not all(isinstance(x, str) for x in os_value):
+        return data
+    versions = data.get("versions")
+    versions_by_language = {
+        str(language): [str(v) for v in values]
+        for language, values in (versions.items() if isinstance(versions, dict) else [])
+        if isinstance(values, list)
+    }
+
+    # Imported lazily: plain parsing must not load the fetchers / network stack.
+    from json2vars_setter.compat.policy import CompatReport
+    from json2vars_setter.compat.resolution import (
+        SUMMARY_TITLE,
+        live_index,
+        resolve_os,
+    )
+    from json2vars_setter.compat.runners import resolve_runner_labels
+
+    # The report is printed below as workflow annotations; don't also let the
+    # compat logger fall through to Python's last-resort stderr handler.
+    compat_logger = logging.getLogger("compat")
+    if not compat_logger.handlers:
+        compat_logger.addHandler(logging.NullHandler())
+
+    report = CompatReport()
+    try:
+        index = live_index(versions_by_language, resolve_runner_labels({}))
+        resolved = resolve_os(index, os_value, versions_by_language, mode, report)
+    except Exception as error:
+        print(
+            "::warning title=os-resolution::Could not resolve runner labels "
+            f"({error}); os passed through unchanged"
+        )
+        return data
+    for line in report.lines:
+        print(f"::warning title=os-resolution::{line}")
+    for note in report.notes:
+        print(f"os-resolution: {note}")
+    report.write_summary(SUMMARY_TITLE)
+    return {**data, "os": resolved}
+
+
 def main(argv: Optional[List[str]] = None) -> None:
     """Read a JSON file and write its contents to GITHUB_OUTPUT.
 
     Args:
         argv: Argument list (defaults to ``sys.argv[1:]``). The first element is
-            the JSON file path; ``--debug`` enables debug output.
+            the JSON file path; ``--debug`` enables debug output;
+            ``--os-resolution none|fallback|pin`` resolves ``*-latest`` labels in
+            the ``os`` output (see ``compat/resolution.py``).
     """
     args = sys.argv[1:] if argv is None else argv
 
-    # Retrieve the JSON file path and optional debug flag from command line arguments
+    # Retrieve the JSON file path and optional flags from command line arguments
     json_file = args[0]
     debug = "--debug" in args
+    mode = "none"
+    if OS_RESOLUTION_FLAG in args:
+        position = args.index(OS_RESOLUTION_FLAG) + 1
+        mode = args[position] if position < len(args) else ""
+        if mode not in OS_RESOLUTION_CHOICES:
+            print(
+                f"{OS_RESOLUTION_FLAG} must be one of: {', '.join(OS_RESOLUTION_CHOICES)}"
+            )
+            sys.exit(2)
 
     # Load the JSON data from the file
     with open(json_file, "r") as f:
         data = json.load(f)
+
+    # Resolve *-latest runner labels in the os output if requested
+    data = resolve_os_output(data, mode)
 
     # Parse the JSON data and write to GITHUB_OUTPUT
     collected_outputs = parse_json(data, debug=debug)

@@ -12,8 +12,9 @@ A :class:`Platform` describes either
 ``support.matches(runner)`` answers "does this support entry cover that runner?".
 """
 
+import re
 from dataclasses import dataclass
-from typing import FrozenSet, Iterable, List, Optional
+from typing import Dict, FrozenSet, Iterable, List, Optional
 
 from json2vars_setter.version.core.utils import JsonObject
 
@@ -108,3 +109,32 @@ def supports(
     if support is None:
         return None
     return any(entry.matches(runner) for entry in support)
+
+
+_NUMERIC_VERSION_RE = re.compile(r"^\d+(\.\d+)*$")
+
+
+def lookup_support(
+    table: Dict[str, FrozenSet[Platform]], version: str
+) -> Optional[FrozenSet[Platform]]:
+    """
+    Look up a version spec in a per-release support table, like setup actions do.
+
+    - exact release (``"3.14.4"``) -> that release's platforms
+    - partial version (``"3.13"``) -> every platform *some* stable release of that
+      line (``3.13.N``) has a build for: setup actions pick, per runner, the newest
+      release with a build for that runner (e.g. a source-only security release
+      like Python 3.13.18 is Linux-only, so Windows gets 3.13.17)
+    - a numeric spec matching nothing -> empty set (no build anywhere)
+    - anything else (``"3.x"``, ``">=3.10"``, ``"pypy3.10"``) -> None (unknown)
+    """
+    spec = version.strip()
+    if spec in table:
+        return table[spec]
+    if not _NUMERIC_VERSION_RE.match(spec):
+        return None
+    line = re.compile(re.escape(spec) + r"(\.\d+)+$")
+    matches = [v for v in table if line.match(v)]
+    if not matches:
+        return frozenset()
+    return frozenset().union(*(table[v] for v in matches))

@@ -209,8 +209,10 @@ def _make_feature_command(
 def _parse_command() -> TyperCommand:
     """Build the `parse` command (github_output has no argparse parser)."""
 
-    def callback(json_file: str, debug: bool) -> None:
+    def callback(json_file: str, debug: bool, os_resolution: Optional[str]) -> None:
         argv = [json_file, *(["--debug"] if debug else [])]
+        if os_resolution is not None:
+            argv += [github_output.OS_RESOLUTION_FLAG, os_resolution]
         _run_feature("github_output", github_output.main, argv)
 
     return TyperCommand(
@@ -222,6 +224,19 @@ def _parse_command() -> TyperCommand:
                 is_flag=True,
                 default=False,
                 help="Enable debug output.",
+            ),
+            TyperOption(
+                param_decls=[github_output.OS_RESOLUTION_FLAG],
+                type=str,
+                default=None,
+                help=(
+                    "Resolve *-latest labels in the os output - none (default), "
+                    "fallback: swap one some version can't install on for a pinned "
+                    "label that works, pin: always output the concrete label."
+                ),
+                shell_complete=_choice_completer(
+                    list(github_output.OS_RESOLUTION_CHOICES)
+                ),
             ),
         ],
         callback=callback,

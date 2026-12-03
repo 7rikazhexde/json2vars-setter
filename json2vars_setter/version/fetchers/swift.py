@@ -4,7 +4,11 @@ from typing import Dict, FrozenSet, List, Optional, Set, Tuple, cast
 import requests
 
 from json2vars_setter.version.core.base import BaseVersionFetcher
-from json2vars_setter.version.core.platform import Platform, normalize_arch
+from json2vars_setter.version.core.platform import (
+    Platform,
+    lookup_support,
+    normalize_arch,
+)
 from json2vars_setter.version.core.utils import (
     JsonObject,
     ReleaseInfo,
@@ -128,8 +132,10 @@ class SwiftVersionFetcher(BaseVersionFetcher):
         """
         Platforms swift.org publishes a ``version`` toolchain for (plus macOS).
 
-        A release missing from the API has no toolchain anywhere (empty set);
-        an unreachable API makes every version unknown (None).
+        Partial specs ("6.2") that aren't a release name themselves cover every
+        platform some release of that line has; a numeric version missing from the API has no
+        toolchain anywhere (empty set); non-numeric specs and an unreachable API
+        are unknown (None).
         """
         if self._platform_support is None and not self._platform_failed:
             try:
@@ -139,7 +145,7 @@ class SwiftVersionFetcher(BaseVersionFetcher):
                 self._platform_failed = True
         if self._platform_support is None:
             return None
-        return self._platform_support.get(version, frozenset())
+        return lookup_support(self._platform_support, version)
 
     def _list_release_versions(self) -> List[str]:
         """
