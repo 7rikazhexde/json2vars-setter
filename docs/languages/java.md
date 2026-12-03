@@ -43,9 +43,9 @@ Latest values tracked by the dynamic-update tooling (auto-refreshed from the rel
 | Field | Version |
 | --- | --- |
 | `stable` | `25` |
-| `latest` | `26` |
+| `latest` | `27` |
 
-_Cache last updated: 2026-06-24T12:28:41.325097._
+_Cache last updated: 2026-12-03T04:50:35.758700._
 
 ## Setup action (example workflow)
 

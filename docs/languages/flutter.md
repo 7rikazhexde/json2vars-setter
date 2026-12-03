@@ -41,10 +41,10 @@ Latest values tracked by the dynamic-update tooling (auto-refreshed from the rel
 
 | Field | Version |
 | --- | --- |
-| `stable` | `3.41.9` |
-| `latest` | `3.44.3` |
+| `stable` | `3.47.9` |
+| `latest` | `3.50.1` |
 
-_Cache last updated: 2026-06-24T12:28:47.638771._
+_Cache last updated: 2026-12-03T04:50:43.542728._
 
 ## Setup action (example workflow)
 
