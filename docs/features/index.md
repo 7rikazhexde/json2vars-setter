@@ -1,6 +1,6 @@
 # Features Overview
 
-JSON to Variables Setter (json2vars-setter) provides a comprehensive set of features to streamline the management of GitHub Actions workflow configurations. The action consists of three main components that work together to provide a powerful and flexible solution.
+JSON to Variables Setter (json2vars-setter) provides a comprehensive set of features to streamline the management of GitHub Actions workflow configurations. At its core it parses a matrix JSON **that you write yourself** into workflow outputs. Optional components can generate or update that JSON before it is parsed, and check OS × version compatibility, depending on the inputs you set. Only the JSON parser always runs.
 
 ## Core Components
 
@@ -112,9 +112,10 @@ flowchart TD
     classDef external fill:#78909c33,stroke:#78909c,stroke-width:2px
 ```
 
-1. **Basic Usage**: Use only the JSON parser to read your manually maintained matrix file
-2. **Automated Matrix Updates**: Combine the Dynamic Updater with the parser to always test against the latest versions
-3. **Optimized CI/CD**: Utilize all three components for an efficient, up-to-date testing infrastructure with minimal API calls
+1. **Basic Usage** (default): Use only the JSON parser to read your manually maintained matrix file — no extra inputs
+2. **Automated Matrix Updates** (`update-matrix`): Combine the Dynamic Updater with the parser to always test against the latest versions
+3. **Optimized CI/CD** (`use-cache`): Generate the matrix from a version cache for an up-to-date matrix with minimal API calls
+4. **OS-aware matrices** (`compat-policy`, `os-resolution`): Add to any of the above so every OS × version leg can actually be installed
 
 ## Use Cases
 

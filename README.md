@@ -145,7 +145,19 @@ jobs:
 
 ## Components
 
-The action consists of three main components, plus an optional OS-aware compatibility layer, that work together to provide a powerful, flexible solution:
+The basic use is simple: **you write the matrix JSON yourself** (OS list, language versions, any other values) and json2vars-setter turns it into GitHub Actions outputs. Nothing else is required.
+
+Depending on the inputs you set, it can also **generate or update that JSON before parsing it**, and check that every OS × version combination can be installed:
+
+| You want to… | Set | What happens |
+|---|---|---|
+| Use the JSON as written | nothing (default) | The JSON is parsed into outputs |
+| Always test the latest / stable versions | `update-matrix: 'true'` + `<lang>-strategy` | Versions are fetched, the JSON is updated, then parsed ([Dynamic Update](https://7rikazhexde.github.io/json2vars-setter/features/dynamic-update/)) |
+| Build the matrix from a version cache | `use-cache: 'true'` | The cache is refreshed when stale, a matrix JSON is generated, then parsed ([Version Caching](https://7rikazhexde.github.io/json2vars-setter/features/version-caching/)) |
+| Keep only installable OS × version combinations | `compat-policy` (with either of the above) | Non-installable versions are dropped / swapped, or `*-latest` labels pinned ([OS / Version Compatibility](https://7rikazhexde.github.io/json2vars-setter/features/os-compatibility/)) |
+| Stay safe when a `*-latest` runner moves | `os-resolution` | Only the `os` output is adjusted at run time; the JSON is not modified |
+
+The diagram shows everything that *can* run. Only **JSON to Variables** always runs; the other steps run only when their input is set.
 
 <p align="center">
   <picture>
@@ -154,6 +166,8 @@ The action consists of three main components, plus an optional OS-aware compatib
     <img src="./mermaid/diagram-light.svg" alt="Components: version sources feed the optional Dynamic Update / Version Cache, compat-policy checks what they write to the matrix JSON, JSON to Variables reads it, os-resolution adjusts the os output, and workflow jobs consume the outputs" width="500">
   </picture>
 </p>
+
+The components:
 
 1. **JSON to Variables Parser**: Core component that parses JSON and converts it to GitHub Actions outputs (always runs)
 2. **Dynamic Matrix Updater**: Updates your matrix configuration with the latest or stable language versions (`update-matrix`)
