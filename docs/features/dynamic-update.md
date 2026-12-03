@@ -205,6 +205,45 @@ The [`changed`](../reference/inputs.md#outputs) output is `'true'` only when the
 actually modified the JSON (never with `dry-run`), so later steps can be skipped when
 nothing changed.
 
+### Open a Pull Request Automatically
+
+Pushing straight to the default branch skips your tests and is often blocked by branch
+protection. The **`update-matrix-pr.yml` reusable workflow** in this repository does
+the update and the pull request for you — no git code in your workflow:
+
+```yaml
+name: Update test matrix
+
+on:
+  schedule:
+    - cron: '0 3 * * 1'   # every Monday
+  workflow_dispatch:
+
+jobs:
+  update-matrix:
+    uses: 7rikazhexde/json2vars-setter/.github/workflows/update-matrix-pr.yml@v2.1.0
+    with:
+      json-file: .github/json2vars-setter/matrix.json
+      strategies: '{"python": "stable", "nodejs": "both"}'
+    permissions:
+      contents: write        # push the update branch
+      pull-requests: write   # open / update the pull request
+```
+
+- Only the languages in `strategies` are updated (`update-strategy` applies one
+  strategy to every supported language instead).
+- A PR is opened — or the existing one updated, on the fixed `branch` — **only when the
+  JSON changed**; the diff is also written to the job summary. `dry-run: true` shows
+  the diff without opening a PR.
+- Enable **Settings → Actions → General → "Allow GitHub Actions to create and approve
+  pull requests"**. A PR opened with `GITHUB_TOKEN` does not trigger other workflows;
+  pass a PAT as the `token` secret if your tests must run on it.
+
+All inputs (`compat-policy`, `branch`, `base`, `title`, `commit-message`, `labels`) and
+outputs (`changed`, `pull-request-number`, `pull-request-url`) are listed in the
+[Update Matrix PR showcase](https://github.com/7rikazhexde/json2vars-setter/tree/main/examples/showcase/update-matrix-pr),
+which also runs weekly in this repository.
+
 ## Input Parameters
 
 The Dynamic Matrix Updater accepts the following inputs:
