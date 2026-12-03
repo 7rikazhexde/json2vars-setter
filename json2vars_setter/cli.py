@@ -209,10 +209,14 @@ def _make_feature_command(
 def _parse_command() -> TyperCommand:
     """Build the `parse` command (github_output has no argparse parser)."""
 
-    def callback(json_file: str, debug: bool, os_resolution: Optional[str]) -> None:
+    def callback(
+        json_file: str, debug: bool, os_resolution: Optional[str], summary: bool
+    ) -> None:
         argv = [json_file, *(["--debug"] if debug else [])]
         if os_resolution is not None:
             argv += [github_output.OS_RESOLUTION_FLAG, os_resolution]
+        if summary:
+            argv.append(github_output.SUMMARY_FLAG)
         _run_feature("github_output", github_output.main, argv)
 
     return TyperCommand(
@@ -237,6 +241,12 @@ def _parse_command() -> TyperCommand:
                 shell_complete=_choice_completer(
                     list(github_output.OS_RESOLUTION_CHOICES)
                 ),
+            ),
+            TyperOption(
+                param_decls=[github_output.SUMMARY_FLAG],
+                is_flag=True,
+                default=False,
+                help="Append a table of the outputs to $GITHUB_STEP_SUMMARY.",
             ),
         ],
         callback=callback,
