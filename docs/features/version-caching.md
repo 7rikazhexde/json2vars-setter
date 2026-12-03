@@ -9,64 +9,39 @@ This component reduces external API calls by caching version information, making
 ## Component Overview
 
 ```mermaid
-graph TD
-    Start[json2vars-setter Action] -->|Input Parameters| GHACondition{use-cache?}
-    GHACondition --> |true| MainPurpose1[version_cache.py]
+flowchart TD
+    S(["json2vars-setter step"]):::start --> Q{{"use-cache = true<br/>(update-matrix off)"}}:::decision
+    Q -->|yes| M{{"version_cache mode"}}:::decision
+    M -->|"default"| D1["Refresh stale languages<br/>--max-age / --force<br/>--incremental"]:::api
+    M -->|"--cache-only"| D1
+    M -->|"--template-only"| T["Generate the template<br/>from the cache (no API)"]:::process
+    D1 --> C[("version_cache.json")]:::file
+    C -->|"default mode"| T
+    T --> CP{{"--compat-policy"}}:::decision
+    CP -->|"none (default)"| N["Keep --output-count versions"]:::process
+    CP -->|"drop-versions / pin-os"| X["Drop non-installable versions<br/>or pin *-latest labels"]:::check
+    X --> N
+    N --> J[("matrix.json")]:::file
+    J --> G["github_output"]:::process
 
-    MainPurpose1[version_cache.py] --> MainPurpose2{Main Functions}
-
-    MainPurpose2 -->|Create Template JSON| TemplateCreation[Template Creation]
-    MainPurpose2 -->|Cache Version Info| CacheCreation[Cache Creation]
-
-    TemplateCreation --> TemplateSource{Information Source}
-    TemplateSource -->|From Existing Cache| UseCache[--template-only]
-    TemplateSource -->|From API| UseAPI[Default or --force]
-
-    CacheCreation --> UpdateFrequency{Update Frequency}
-    UpdateFrequency -->|Force Update| ForceUpdate[--force]
-    UpdateFrequency -->|Conditional Update| ConditionalUpdate[--max-age N]
-    UpdateFrequency -->|Build History| History[--incremental]
-
-    %% Common options
-    UseCache --> CommonOptions{Additional Options}
-    UseAPI --> CommonOptions
-    ForceUpdate --> CommonOptions
-    ConditionalUpdate --> CommonOptions
-    History --> CommonOptions
-
-    CommonOptions --> Languages[--languages #91;*1#93;]
-    CommonOptions --> KeepExisting[--keep-existing]
-    CommonOptions --> FilePaths[--cache-file #91;*2#93;,<br/> --template-file #91;*2#93;,<br/> --existing-template #91;*2#93;]
-    CommonOptions --> CacheCount[--count N]
-    CommonOptions --> VersionCount[--output-count N]
-    CommonOptions --> SortOrder[--sort asc/desc]
-    CommonOptions --> CacheOnly[--cache-only]
-    CommonOptions --> VerboseLog[--verbose]
-
-    %% Style definitions for better visibility in dark mode
-    classDef ghacondition fill:#42a5f5,stroke:#1976d2,stroke-width:1px,color:#fff
-    classDef start fill:#9c27b0,stroke:#6a1b9a,stroke-width:2px,color:#ffffff
-    classDef main fill:#43a047,stroke:#2e7d32,stroke-width:2px,color:#ffffff
-    classDef condition fill:#ff9800,stroke:#e65100,stroke-width:2px,color:#000000
-    classDef option fill:#42a5f5,stroke:#1976d2,stroke-width:1px,color:#ffffff
-    classDef common fill:#42a5f5,stroke:#1976d2,stroke-width:1px,color:#ffffff
-
-    class Start start
-    class GHACondition ghacondition
-    class MainPurpose1,MainPurpose2,TemplateCreation,CacheCreation main
-    class TemplateSource,UpdateFrequency,CommonOptions condition
-    class UseCache,UseAPI,ForceUpdate,ConditionalUpdate,History option
-    class Languages,FilePaths,CacheCount,VersionCount,SortOrder,KeepExisting,CacheOnly,VerboseLog common
+    classDef start fill:#9c27b033,stroke:#9c27b0,stroke-width:2px
+    classDef process fill:#43a04733,stroke:#43a047,stroke-width:2px
+    classDef decision fill:#ff980033,stroke:#ff9800,stroke-width:2px
+    classDef check fill:#00acc133,stroke:#00acc1,stroke-width:2px
+    classDef file fill:#fbc02d33,stroke:#fbc02d,stroke-width:2px
+    classDef api fill:#e91e6333,stroke:#e91e63,stroke-width:2px
+    classDef output fill:#1e88e533,stroke:#1e88e5,stroke-width:2px
+    classDef external fill:#78909c33,stroke:#78909c,stroke-width:2px
 ```
 
 ### Tips
 
-!!! tip "\[*1\]: Specify language"
+!!! tip "`--languages`: specify languages"
 
     - Specify languages separated by **spaces**; if `all` is specified (the default), all target languages are retrieved.
     - Target languages: `python`, `nodejs`, `ruby`, `go`, `rust`, `php`, `dotnet`, `java`, `deno`, `bun`, `zig`, `elixir`, `dart`, `swift`, `julia`, `crystal`, `haskell`, `ocaml`, `kotlin`, `clang`, `gcc`, `flutter`
 
-!!! tip "\[*2\]: specify a path"
+!!! tip "`--cache-file` / `--template-file` / `--existing-template`: specify a path"
 
     - If the file does not exist in the path, an error will occur, so please create it beforehand.
 
@@ -247,32 +222,29 @@ When you set `use-cache: 'true'`, the action performs these steps internally:
 6. **Set Outputs**: The values from the JSON file are set as GitHub Actions outputs
 
 ```mermaid
+---
+config:
+  sequence:
+    width: 120
+    actorMargin: 30
+---
 sequenceDiagram
-    participant Workflow as GitHub Workflow
-    participant Action as json2vars-setter
-    participant CacheMgr as version_cache.py
-    participant Parser as github_output.py
-    participant API as Language APIs
-    participant Cache as version_cache.json
-    participant File as matrix.json
+    participant WF as Workflow
+    participant VC as version_cache
+    participant API as Version APIs
+    participant C as cache JSON
+    participant JS as matrix.json
 
-    Workflow->>Action: Run with use-cache: 'true'
-    Action->>CacheMgr: Execute with options
-
-    alt Cache needs updating
-        CacheMgr->>Cache: Check freshness
-        CacheMgr->>API: Fetch version info
-        API->>CacheMgr: Return versions
-        CacheMgr->>Cache: Update cache
-    else Cache is fresh or template-only
-        CacheMgr->>Cache: Read cached data
+    WF->>VC: use-cache: 'true'
+    alt stale or --force
+        VC->>API: fetch releases + platforms
+        API-->>VC: versions
+        VC->>C: update
+    else fresh / --template-only
+        VC->>C: read
     end
-
-    CacheMgr->>File: Generate/update matrix file
-    CacheMgr->>Action: Return control
-    Action->>Parser: Execute with matrix JSON
-    Parser->>File: Read JSON
-    Parser->>Workflow: Set GitHub outputs
+    VC->>JS: write template
+    Note over WF,JS: github_output then sets the outputs
 ```
 
 ## Best Practices

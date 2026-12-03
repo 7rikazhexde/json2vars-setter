@@ -7,20 +7,23 @@ The JSON to Variables Parser (`github_output.py`) is the core component of the j
 This component serves as the foundation of the entire action, transforming static JSON configuration into dynamic workflow variables. It parses a JSON file and converts its contents into GitHub Actions output variables, making them available for use in subsequent steps or jobs in your workflow.
 
 ```mermaid
-graph LR
-    A[JSON File] -->|Read| B[github_output.py]
-    B -->|Parse| C[Extract Values]
-    C -->|Format| D[Set GitHub Outputs]
-    D -->|Available in| E[Workflow Steps]
-    D -->|Available in| F[Downstream Jobs]
+flowchart TD
+    A[("Matrix JSON")]:::file --> B["github_output<br/>flatten nested keys<br/>versions.python -> VERSIONS_PYTHON"]:::process
+    B --> R{{"os-resolution"}}:::decision
+    R -->|"none (default)"| D
+    R -->|"fallback / pin"| X["Rewrite only the os output<br/>(the JSON file is not modified)"]:::check
+    X --> D["GITHUB_OUTPUT<br/>lists as JSON strings"]:::output
+    D --> E["Later steps<br/>steps.&lt;id&gt;.outputs"]:::external
+    D --> F["Downstream jobs<br/>needs.&lt;job&gt;.outputs"]:::external
 
-    classDef input fill:#ffca28,stroke:#fb8c00,stroke-width:1px,color:#333333
-    classDef process fill:#43a047,stroke:#2e7d32,stroke-width:2px,color:#fff
-    classDef output fill:#42a5f5,stroke:#1976d2,stroke-width:1px,color:#fff
-
-    class A input
-    class B,C process
-    class D,E,F output
+    classDef start fill:#9c27b033,stroke:#9c27b0,stroke-width:2px
+    classDef process fill:#43a04733,stroke:#43a047,stroke-width:2px
+    classDef decision fill:#ff980033,stroke:#ff9800,stroke-width:2px
+    classDef check fill:#00acc133,stroke:#00acc1,stroke-width:2px
+    classDef file fill:#fbc02d33,stroke:#fbc02d,stroke-width:2px
+    classDef api fill:#e91e6333,stroke:#e91e63,stroke-width:2px
+    classDef output fill:#1e88e533,stroke:#1e88e5,stroke-width:2px
+    classDef external fill:#78909c33,stroke:#78909c,stroke-width:2px
 ```
 
 ## Features

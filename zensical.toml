@@ -13,10 +13,8 @@ extra_css = [
   "stylesheets/banner-theme.css",
 ]
 
-extra_javascript = [
-  "https://unpkg.com/mermaid@10.8.0/dist/mermaid.min.js",
-  "javascripts/mermaid-custom.js",
-]
+# Mermaid is rendered by the theme's built-in integration (mermaid v11, follows the
+# light / dark palette); loading another mermaid build here would override it.
 
 nav = [
   { "Home" = "index.md" },

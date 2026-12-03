@@ -5,32 +5,33 @@ JSON to Variables Setter (json2vars-setter) provides a comprehensive set of feat
 ## Core Components
 
 ```mermaid
-graph TD
-    subgraph "JSON to Variables Setter"
-        A[JSON to Variables Parser ] -->|Reads| B[Matrix JSON File]
-        A -->|Sets| C[GitHub Actions Outputs]
+flowchart TD
+    API["Version sources<br/>GitHub tags, release APIs"]:::api
+    U["Dynamic Update<br/>update-matrix (optional)"]:::process
+    V["Version Cache<br/>use-cache (optional)"]:::process
+    C["compat-policy<br/>drop-versions / pin-os"]:::check
+    J[("Matrix JSON")]:::file
+    P["JSON to Variables<br/>always runs"]:::process
+    R["os-resolution<br/>fallback / pin"]:::check
+    O["Outputs<br/>os, versions_*, ..."]:::output
+    W["Workflow jobs<br/>fromJson(...)"]:::external
 
-        D[Dynamic Matrix Updater] -->|Updates| B
-        D -->|Fetches from| E[GitHub API]
+    API --> U & V
+    U & V --> C
+    C -->|writes| J
+    J -->|read| P
+    P --> R
+    R --> O
+    O --> W
 
-        F[Version Cache Manager] -->|Caches| G[Version Information]
-        F -->|Fetches from| E
-        F -->|Generates| B
-    end
-
-    C -->|Used by| I[GitHub Workflows]
-
-    classDef core fill:#43a047,stroke:#2e7d32,stroke-width:2px,color:#fff
-    classDef file fill:#ffca28,stroke:#fb8c00,stroke-width:1px,color:#333333
-    classDef output fill:#42a5f5,stroke:#1976d2,stroke-width:1px
-    classDef external fill:#78909c,stroke:#546e7a,stroke-width:1px
-    classDef api fill:#e91e63,stroke:#c2185b,stroke-width:1px,color:#fff
-
-    class A,D,F core
-    class B,G file
-    class C output
-    class I external
-    class E api
+    classDef start fill:#9c27b033,stroke:#9c27b0,stroke-width:2px
+    classDef process fill:#43a04733,stroke:#43a047,stroke-width:2px
+    classDef decision fill:#ff980033,stroke:#ff9800,stroke-width:2px
+    classDef check fill:#00acc133,stroke:#00acc1,stroke-width:2px
+    classDef file fill:#fbc02d33,stroke:#fbc02d,stroke-width:2px
+    classDef api fill:#e91e6333,stroke:#e91e63,stroke-width:2px
+    classDef output fill:#1e88e533,stroke:#1e88e5,stroke-width:2px
+    classDef external fill:#78909c33,stroke:#78909c,stroke-width:2px
 ```
 
 ### 1. JSON to Variables Parser (`github_output.py`)
@@ -91,25 +92,24 @@ matrix.
 The components of json2vars-setter can be used independently or in combination:
 
 ```mermaid
-graph LR
-    A[Manual Configuration] -->|Option 1| D[github_output.py]
+flowchart TD
+    S(["json2vars-setter step"]):::start --> Q1{{"update-matrix<br/>= true?"}}:::decision
+    Q1 -->|yes| U["matrix_update<br/>fetch stable / latest,<br/>rewrite the JSON"]:::process
+    Q1 -->|no| Q2{{"use-cache<br/>= true?"}}:::decision
+    Q2 -->|yes| V["version_cache<br/>refresh the cache,<br/>generate the JSON"]:::process
+    Q2 -->|"no (JSON as written)"| G
+    U --> G["github_output<br/>JSON to outputs"]:::process
+    V --> G
+    G --> O["GitHub Actions outputs"]:::output
 
-    B[Dynamic Update] -->|Option 2| C[matrix_update.py]
-    C -->|Updates| D
-
-    E[Cached Versions] -->|Option 3| F[version_cache.py]
-    F -->|Generates| D
-
-    D -->|Sets| G[GitHub Outputs]
-
-    %% Universal light/dark mode styles
-    classDef start fill:#78909c,stroke:#546e7a,stroke-width:1px
-    classDef process fill:#43a047,stroke:#2e7d32,stroke-width:2px,color:#fff
-    classDef output fill:#42a5f5,stroke:#1976d2,stroke-width:1px
-
-    class A,B,E start
-    class C,D,F process
-    class G output
+    classDef start fill:#9c27b033,stroke:#9c27b0,stroke-width:2px
+    classDef process fill:#43a04733,stroke:#43a047,stroke-width:2px
+    classDef decision fill:#ff980033,stroke:#ff9800,stroke-width:2px
+    classDef check fill:#00acc133,stroke:#00acc1,stroke-width:2px
+    classDef file fill:#fbc02d33,stroke:#fbc02d,stroke-width:2px
+    classDef api fill:#e91e6333,stroke:#e91e63,stroke-width:2px
+    classDef output fill:#1e88e533,stroke:#1e88e5,stroke-width:2px
+    classDef external fill:#78909c33,stroke:#78909c,stroke-width:2px
 ```
 
 1. **Basic Usage**: Use only the JSON parser to read your manually maintained matrix file
