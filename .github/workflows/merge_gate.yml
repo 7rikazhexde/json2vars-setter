@@ -62,6 +62,7 @@ on:
       - "Sample - Reusable Workflow (workflow_call)"
       - "Sample - Single Source of Truth"
       - "Sample - Template from Cache"
+      - "Sample - Update Matrix PR (reusable workflow)"
       - "Sample - Version Cache (fewer API calls)"
     types:
       - completed

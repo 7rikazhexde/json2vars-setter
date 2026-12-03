@@ -304,6 +304,15 @@ the data layer, consumed by the generation pre-check and runtime OS resolution):
 - **CLI**: `json2vars_setter/cli.py` — Typer app exposed as `json2vars` via `[project.scripts]`; commands call each feature's `main()` **in-process** (no subprocess). The three feature commands are **bridged** from each feature's `build_parser()`: `cli.py` generates the matching options dynamically (argparse stays the single source of truth) so shell completion covers the per-command options **and values**, then reconstructs argv and calls `main()`. A new feature option therefore needs **no** cli.py change. **The bridged params must be built as `typer.core.TyperOption` (not plain `click.Option`)**: Typer's completer only resolves an option's *value* when the param is a `TyperOption`, and choice values are supplied via the public `shell_complete=` callback — a plain `click.Option` completes option *names* but silently drops value completion. One consequence: the repeated argparse option `--languages` is completed one value at a time, so via the `json2vars` script you repeat the flag (`--languages python --languages nodejs`); `python -m …` still takes the space-separated list.
 - **Shell completion**: bash uses Typer's generated completer as-is (its output is plain values — robust). **PowerShell** ships a hand-written completer at `scripts/json2vars-completion.ps1` (dot-source it from `$PROFILE`; documented in `docs/getting-started.md`) — Typer's generated PowerShell completer splits each `value:::help` line on `:::` and builds a `CompletionResult` whose tooltip must be non-empty, so **long help that wraps across lines throws and a whole command returns zero completions while leaking the completion env vars** (a later `--help` then prints completion noise). The shipped completer keeps only `:::` lines, splits on the first separator, falls back to the value for an empty tooltip, resets env vars in `finally`, and surfaces options at the bare command position. **Command-execution (subprocess) tests** for this live in `tests/test_cli_exec.py`, separate from the in-process `tests/test_cli.py`.
 - **Direct module execution**: `python -m json2vars_setter.features.<module>`
+- **Reusable workflow** `.github/workflows/update-matrix-pr.yml` (`workflow_call`, issue
+  #764): runs the action with `update-matrix` (per-language `strategies` JSON →
+  `fromJSON(...)` into each `<lang>-strategy`), detects the change itself with
+  `git diff` (so it works with the **published** action tag it pins — never `uses: ./`,
+  which would resolve to the *caller's* repo), deletes the `.bak`, and opens / updates
+  a PR via `peter-evans/create-pull-request` (`add-paths` = only the JSON) unless
+  `dry-run`. The job declares no `permissions` (inherits the caller's, so the
+  `contents: read` dry-run sample works). Demonstrated by `sample_update_matrix_pr.yml`
+  (dry-run).
 
 ## Adding a New Language (complete checklist)
 
@@ -329,7 +338,10 @@ or the addition is incomplete:
    `versions_<lang>` output, and the strategy-arg building block. **No per-language
    summary `echo` is needed**: `features/github_output.py` (`print_output_summary`)
    logs a matrix-proportional summary of only the keys present in the JSON, so the
-   action's output log scales with the matrix, not the language set.
+   action's output log scales with the matrix, not the language set. Also add the
+   `<lang>-strategy: ${{ fromJSON(inputs.strategies).<lang> || '' }}` line to
+   `.github/workflows/update-matrix-pr.yml` (`tests/test_update_matrix_pr.py` fails
+   otherwise).
 5. **Tests (keep 100% coverage)** — `tests/version/fetchers/test_<lang>.py`, plus add
    the language to `tests/version/test_registry.py` and the `--all` / individual-flag
    assertions in `tests/features/test_matrix_update.py`. The version-cache tests are
@@ -455,7 +467,8 @@ maintenance, reusable `workflow_call`, version caching) lives in the
 
 ## Versioning Rule
 
-When the action version is bumped, **all usage examples must be pinned to the new version**. Every `uses: 7rikazhexde/json2vars-setter@vX.Y.Z` reference across `README.md`, `docs/**`, `examples/**` (showcase READMEs), and the example workflows in `.github/workflows/**` must point to the version being released — usage examples must never lag behind the latest tag. Releases are automated by **semantic-release** (`.github/workflows/semantic-release.yml`): its `@semantic-release/exec` step runs `.github/scripts/sync-version-refs.sh <new-version>` (and `uv version` / `uv lock`), then `@semantic-release/git` commits the synced references back to `main` as part of the release. Keep that script — **and the `@semantic-release/git` `assets` list in `.releaserc.cjs`, which decides what actually gets committed** — in sync if reference locations change, and apply the same rule for any manual version bump.
+When the action version is bumped, **all usage examples must be pinned to the new version**. Every `uses: 7rikazhexde/json2vars-setter@vX.Y.Z` reference (and reusable-workflow
+reference `7rikazhexde/json2vars-setter/.github/workflows/<file>.yml@vX.Y.Z`) across `README.md`, `docs/**`, `examples/**` (showcase READMEs), and the example workflows in `.github/workflows/**` must point to the version being released — usage examples must never lag behind the latest tag. Releases are automated by **semantic-release** (`.github/workflows/semantic-release.yml`): its `@semantic-release/exec` step runs `.github/scripts/sync-version-refs.sh <new-version>` (and `uv version` / `uv lock`), then `@semantic-release/git` commits the synced references back to `main` as part of the release. Keep that script — **and the `@semantic-release/git` `assets` list in `.releaserc.cjs`, which decides what actually gets committed** — in sync if reference locations change, and apply the same rule for any manual version bump.
 
 The **third-party / official** action versions in the docs/README usage examples (`actions/checkout`, `actions/setup-python`, …) are a separate concern: `sync-version-refs.sh` only touches the `json2vars-setter` self-reference, and Dependabot only updates real workflows / `action.yml` (never Markdown). `.github/scripts/sync_doc_action_refs.py` closes that gap — it treats the SHA-pinned workflows + `action.yml` as the source of truth and rewrites each matching action's version tag in `README.md` and `docs/**`. It runs three ways: the `sync-doc-action-refs` pre-commit hook (auto-fix on local commits that touch those files), a `--check` mode for ad-hoc verification, and the **`sync-doc-action-refs.yml`** workflow which re-runs it on every push to `main` that changes `.github/workflows/**` or `action.yml` (e.g. a merged Dependabot action bump) and commits the resulting doc updates back to `main` via `PAT_FOR_PUSHES` with `[skip ci]` — so the docs follow Dependabot's workflow bumps without manual intervention. Actions that appear only in the docs (e.g. `dorny/paths-filter`) have no source of truth and are left alone.
 

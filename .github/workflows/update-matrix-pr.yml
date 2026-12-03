@@ -1,0 +1,165 @@
+name: Update matrix PR (reusable)
+
+# Reusable workflow: refresh a matrix JSON with json2vars-setter's dynamic update and,
+# only when the file actually changed, open (or update) a pull request with it.
+# The action itself stays free of token / git handling; this workflow adds that part.
+#
+#   jobs:
+#     update-matrix:
+#       uses: 7rikazhexde/json2vars-setter/.github/workflows/update-matrix-pr.yml@v2.1.0
+#       with:
+#         json-file: .github/json2vars-setter/matrix.json
+#         strategies: '{"python": "stable", "nodejs": "both"}'
+#       permissions:
+#         contents: write
+#         pull-requests: write
+#
+# GITHUB_TOKEN can only open the PR if "Allow GitHub Actions to create and approve
+# pull requests" is enabled (Settings > Actions > General), and a PR opened with it
+# does not trigger other workflows; pass a PAT as the `token` secret if your checks
+# must run on it. Docs: docs/features/dynamic-update.md#open-a-pull-request-automatically
+#
+# Adding a language: add its `<lang>-strategy` line below (tests/test_update_matrix_pr.py
+# checks every action.yml strategy input is wired).
+
+on:
+  workflow_call:
+    inputs:
+      json-file:
+        description: 'Matrix JSON to refresh (relative to the repository root)'
+        type: string
+        default: '.github/json2vars-setter/matrix.json'
+      strategies:
+        description: 'Per-language strategy as a JSON object, e.g. {"python": "stable", "nodejs": "both"}. Only these languages are updated'
+        type: string
+        default: '{}'
+      update-strategy:
+        description: 'Strategy for EVERY supported language (adds missing ones to the JSON); `strategies` overrides it per language'
+        type: string
+        default: ''
+      compat-policy:
+        description: 'OS / version compatibility policy (none, drop-versions, pin-os)'
+        type: string
+        default: 'none'
+      dry-run:
+        description: 'Show the change but do not open a pull request'
+        type: boolean
+        default: false
+      branch:
+        description: 'Branch the pull request is opened from (reused on later runs)'
+        type: string
+        default: 'json2vars-setter/update-matrix'
+      base:
+        description: 'Base branch of the pull request (default: the branch the workflow runs on)'
+        type: string
+        default: ''
+      title:
+        description: 'Pull request title'
+        type: string
+        default: 'Update the test matrix to the latest language versions'
+      commit-message:
+        description: 'Commit message (default: the title)'
+        type: string
+        default: ''
+      labels:
+        description: 'Comma- or newline-separated labels for the pull request'
+        type: string
+        default: ''
+    secrets:
+      token:
+        description: 'Token used to push the branch and open the PR (default: GITHUB_TOKEN)'
+        required: false
+    outputs:
+      changed:
+        description: "'true' if the matrix JSON changed"
+        value: ${{ jobs.update.outputs.changed }}
+      pull-request-number:
+        description: 'Number of the opened / updated pull request (empty if none)'
+        value: ${{ jobs.update.outputs.pull-request-number }}
+      pull-request-url:
+        description: 'URL of the opened / updated pull request (empty if none)'
+        value: ${{ jobs.update.outputs.pull-request-url }}
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    outputs:
+      changed: ${{ steps.diff.outputs.changed }}
+      pull-request-number: ${{ steps.pr.outputs.pull-request-number }}
+      pull-request-url: ${{ steps.pr.outputs.pull-request-url }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Update the matrix JSON
+        uses: 7rikazhexde/json2vars-setter@v2.1.0
+        with:
+          json-file: ${{ inputs.json-file }}
+          update-matrix: 'true'
+          update-strategy: ${{ inputs.update-strategy }}
+          compat-policy: ${{ inputs.compat-policy }}
+          python-strategy: ${{ fromJSON(inputs.strategies).python || '' }}
+          nodejs-strategy: ${{ fromJSON(inputs.strategies).nodejs || '' }}
+          ruby-strategy: ${{ fromJSON(inputs.strategies).ruby || '' }}
+          go-strategy: ${{ fromJSON(inputs.strategies).go || '' }}
+          rust-strategy: ${{ fromJSON(inputs.strategies).rust || '' }}
+          php-strategy: ${{ fromJSON(inputs.strategies).php || '' }}
+          dotnet-strategy: ${{ fromJSON(inputs.strategies).dotnet || '' }}
+          java-strategy: ${{ fromJSON(inputs.strategies).java || '' }}
+          deno-strategy: ${{ fromJSON(inputs.strategies).deno || '' }}
+          bun-strategy: ${{ fromJSON(inputs.strategies).bun || '' }}
+          zig-strategy: ${{ fromJSON(inputs.strategies).zig || '' }}
+          elixir-strategy: ${{ fromJSON(inputs.strategies).elixir || '' }}
+          dart-strategy: ${{ fromJSON(inputs.strategies).dart || '' }}
+          swift-strategy: ${{ fromJSON(inputs.strategies).swift || '' }}
+          julia-strategy: ${{ fromJSON(inputs.strategies).julia || '' }}
+          crystal-strategy: ${{ fromJSON(inputs.strategies).crystal || '' }}
+          haskell-strategy: ${{ fromJSON(inputs.strategies).haskell || '' }}
+          ocaml-strategy: ${{ fromJSON(inputs.strategies).ocaml || '' }}
+          kotlin-strategy: ${{ fromJSON(inputs.strategies).kotlin || '' }}
+          clang-strategy: ${{ fromJSON(inputs.strategies).clang || '' }}
+          gcc-strategy: ${{ fromJSON(inputs.strategies).gcc || '' }}
+          flutter-strategy: ${{ fromJSON(inputs.strategies).flutter || '' }}
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+
+      - name: Detect the change
+        id: diff
+        shell: bash
+        env:
+          JSON_FILE: ${{ inputs.json-file }}
+        run: |
+          # The update step keeps a .bak copy next to the file; never commit it.
+          rm -f "${JSON_FILE}.bak"
+          if git diff --quiet -- "${JSON_FILE}"; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            echo "No change: ${JSON_FILE} is already up to date." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+            {
+              echo "### Matrix update: ${JSON_FILE}"
+              echo '```diff'
+              git diff -- "${JSON_FILE}"
+              echo '```'
+            } | tee -a "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Open or update the pull request
+        id: pr
+        if: steps.diff.outputs.changed == 'true' && !inputs.dry-run
+        uses: peter-evans/create-pull-request@3ffccacd46053766916f087ce41d627c0b8cf2d1 # v8.1.3
+        with:
+          token: ${{ secrets.token || github.token }}
+          add-paths: ${{ inputs.json-file }}
+          branch: ${{ inputs.branch }}
+          base: ${{ inputs.base }}
+          title: ${{ inputs.title }}
+          commit-message: ${{ inputs.commit-message || inputs.title }}
+          labels: ${{ inputs.labels }}
+          delete-branch: true
+          body: |
+            Refreshed `${{ inputs.json-file }}` with [json2vars-setter](https://github.com/7rikazhexde/json2vars-setter)'s dynamic update.
+
+            Review the version changes and let your test matrix run before merging.

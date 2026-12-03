@@ -1,0 +1,87 @@
+name: Sample - Update Matrix PR (reusable workflow)
+
+# A runnable demonstration of the update-matrix-pr reusable workflow: refresh a
+# matrix JSON with the latest versions and open a pull request only when it changed.
+#
+# This sample is SIDE-EFFECT-FREE on purpose (`dry-run: true`): the committed
+# matrix.json is a stale seed, so the reusable workflow always detects a change and
+# shows the diff in the job summary, but it opens no pull request. Drop `dry-run`
+# (and grant `contents: write` + `pull-requests: write`) to open real PRs — see
+# examples/showcase/update-matrix-pr/README.md.
+
+on:
+  # Weekly run keeps the badge fresh AND catches upstream API drift; the cron is
+  # staggered from the other samples (see the sample-workflow policy in CLAUDE.md).
+  schedule:
+    - cron: '17 11 * * 1'
+  pull_request:
+    branches:
+      - 'main'
+    paths:
+      - 'examples/showcase/update-matrix-pr/**'
+      - '.github/workflows/sample_update_matrix_pr.yml'
+      - '.github/workflows/update-matrix-pr.yml'
+  workflow_dispatch:
+
+# Opt JavaScript actions into Node.js 24 (deprecation of Node 20 on runners).
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+
+permissions:
+  contents: read
+
+jobs:
+  # In your repository: uses: 7rikazhexde/json2vars-setter/.github/workflows/update-matrix-pr.yml@v2.1.0
+  update:
+    uses: ./.github/workflows/update-matrix-pr.yml
+    with:
+      json-file: examples/showcase/update-matrix-pr/matrix.json
+      strategies: '{"python": "stable", "nodejs": "stable"}'
+      dry-run: true
+
+  check:
+    needs: update
+    runs-on: ubuntu-latest
+    steps:
+      - name: The stale seed must be detected as changed, with no PR in dry-run
+        env:
+          CHANGED: ${{ needs.update.outputs.changed }}
+          PR_URL: ${{ needs.update.outputs.pull-request-url }}
+        run: |
+          echo "changed=${CHANGED} pull-request-url=${PR_URL:-<none>}"
+          test "${CHANGED}" = "true"
+          test -z "${PR_URL}"
+
+  update_badge:
+    needs: [check]
+    runs-on: ubuntu-latest
+    if: always()
+    steps:
+      - name: Determine status and color
+        id: status
+        shell: bash
+        env:
+          RESULT: ${{ needs.check.result }}
+        run: |
+          case "${RESULT}" in
+            success)   status=passing;   color=2ea44f ;;
+            cancelled) status=cancelled; color=808080 ;;
+            *)         status=failing;   color=cf222e ;;
+          esac
+          echo "status=$status" >> "$GITHUB_OUTPUT"
+          echo "color=$color" >> "$GITHUB_OUTPUT"
+
+      - name: Create badge
+        uses: schneegans/dynamic-badges-action@28b0fa8bdeb46170ac397105ece0c1fe58f68910 # v1.9.0
+        continue-on-error: true
+        with:
+          auth: ${{ secrets.GIST_TOKEN }}
+          gistID: a35fdfe0e5d036c89a2bfbfb82dd4122
+          filename: sample-update-matrix-pr-badge.json
+          label: "Sample: Update Matrix PR"
+          message: ${{ steps.status.outputs.status }}
+          color: ${{ steps.status.outputs.color }}
+          labelColor: "24292f"
+          style: "flat"
+          namedLogo: "github"
+          logoColor: "white"

@@ -10,7 +10,7 @@ set -euo pipefail
 new_version="${1:?usage: sync-version-refs.sh <new-version>}"
 
 mapfile -t files < <(
-  grep -rlE "7rikazhexde/json2vars-setter@v[0-9]+\.[0-9]+\.[0-9]+" \
+  grep -rlE "7rikazhexde/json2vars-setter(/[^@[:space:]]+)?@v[0-9]+\.[0-9]+\.[0-9]+" \
     --include="*.md" --include="*.yml" .
 )
 
@@ -19,6 +19,7 @@ if [ "${#files[@]}" -eq 0 ]; then
   exit 0
 fi
 
-sed -E -i "s#(7rikazhexde/json2vars-setter@v)[0-9]+\.[0-9]+\.[0-9]+#\1${new_version}#g" "${files[@]}"
+# Also matches reusable-workflow refs: json2vars-setter/.github/workflows/<file>.yml@vX.Y.Z
+sed -E -i "s#(7rikazhexde/json2vars-setter(/[^@[:space:]]+)?@v)[0-9]+\.[0-9]+\.[0-9]+#\1${new_version}#g" "${files[@]}"
 printf 'Synced action version reference to v%s in:\n%s\n' \
   "${new_version}" "$(printf '  %s\n' "${files[@]}")"
