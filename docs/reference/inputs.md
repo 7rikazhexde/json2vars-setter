@@ -89,6 +89,15 @@ Details: [OS / Version Compatibility](../features/os-compatibility.md).
 
 ## Outputs
 
-Every top-level key of the JSON becomes an output (`os`, `versions_python`, …; lists as
+| Output | Meaning |
+|---|---|
+| `changed` | `'true'` when `update-matrix` / `use-cache` wrote a JSON that differs from the original file; `'false'` otherwise (nothing changed, `dry-run`, `cache-only`, or neither step ran) |
+
+```yaml
+- if: steps.json2vars.outputs.changed == 'true'
+  run: echo "the matrix JSON was updated - commit it / open a PR"
+```
+
+Besides `changed`, every top-level key of the JSON becomes an output (`os`, `versions_python`, …; lists as
 JSON strings for `fromJson()`). See [Command Options — Output Variables](options.md#output-variables)
 and [JSON to Variables](../features/json-to-variables.md).

@@ -182,6 +182,10 @@ inputs:
     default: 'desc'
 
 outputs:
+  # Whether update-matrix / use-cache modified the JSON file
+  changed:
+    description: "'true' when update-matrix or use-cache wrote a JSON that differs from the original file; 'false' otherwise (nothing changed, dry-run, cache-only, or neither step ran)"
+    value: ${{ steps.update_matrix.outputs.changed || steps.cache_version.outputs.changed || 'false' }}
   # Output Variables
   os:
     description: 'List of operating systems'
@@ -273,11 +277,12 @@ runs:
     - name: Install dependencies
       shell: bash
       run: |
-        cd ${{ github.action_path }}
+        cd "${GITHUB_ACTION_PATH}"
         uv sync --no-dev --frozen
 
     # Dynamic matrix update (highest priority)
     - name: Update matrix if requested
+      id: update_matrix
       if: ${{ inputs.update-matrix == 'true' }}
       shell: bash
       env:
@@ -297,6 +302,10 @@ runs:
           echo "ERROR: Required JSON file not found at ${JSON_ABSOLUTE_PATH}"
           exit 1
         fi
+
+        # Snapshot the JSON so the `changed` output can be computed afterwards
+        BEFORE="${RUNNER_TEMP}/json2vars-before.json"
+        cp "${JSON_ABSOLUTE_PATH}" "${BEFORE}"
 
         # update-strategy is the default for every language; a <lang>-strategy
         # input overrides it for that language (matrix_update merges the two)
@@ -383,11 +392,19 @@ runs:
         ARGS+=("--verbose")
 
         # Execute update script using uv with isolated environment
-        cd ${{ github.action_path }}
+        cd "${GITHUB_ACTION_PATH}"
         uv run --no-sync python -m json2vars_setter.features.matrix_update "${ARGS[@]}"
+
+        # changed=true only when the JSON file now differs from the snapshot
+        if cmp -s "${BEFORE}" "${JSON_ABSOLUTE_PATH}"; then
+          echo "changed=false" >> "${GITHUB_OUTPUT}"
+        else
+          echo "changed=true" >> "${GITHUB_OUTPUT}"
+        fi
 
     # Cache version info update (medium priority)
     - name: Update using cache version info if requested
+      id: cache_version
       if: ${{ inputs.update-matrix != 'true' && inputs.use-cache == 'true' }}
       shell: bash
       env:
@@ -424,6 +441,10 @@ runs:
           exit 1
         fi
 
+        # Snapshot the JSON so the `changed` output can be computed afterwards
+        BEFORE="${RUNNER_TEMP}/json2vars-before.json"
+        cp "${JSON_FILE}" "${BEFORE}"
+
         # Create parent directory for cache file if it doesn't exist
         mkdir -p $(dirname "${CACHE_FILE}")
 
@@ -458,8 +479,16 @@ runs:
         echo "  Template file: ${JSON_FILE}"
 
         # Execute cache version info script using uv with isolated environment
-        cd ${{ github.action_path }}
+        cd "${GITHUB_ACTION_PATH}"
         uv run --no-sync python -m json2vars_setter.features.version_cache "${ARGS[@]}"
+
+        # changed=true only when the JSON file now differs from the snapshot
+        # (the cache file itself is not considered)
+        if cmp -s "${BEFORE}" "${JSON_FILE}"; then
+          echo "changed=false" >> "${GITHUB_OUTPUT}"
+        else
+          echo "changed=true" >> "${GITHUB_OUTPUT}"
+        fi
 
     # JSON parsing (always executed)
     - name: Parse JSON and set outputs
@@ -477,7 +506,7 @@ runs:
         fi
 
         # Execute script from action directory with isolated environment
-        cd ${{ github.action_path }}
+        cd "${GITHUB_ACTION_PATH}"
         uv run --no-sync python -m json2vars_setter.features.github_output "${JSON_ABSOLUTE_PATH}" --os-resolution "${OS_RESOLUTION}"
       env:
         GITHUB_OUTPUT: $GITHUB_OUTPUT

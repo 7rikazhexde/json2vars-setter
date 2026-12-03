@@ -1,0 +1,148 @@
+name: Action Test
+
+# Self-test of the action as defined in THIS repository (`uses: ./`): every other
+# workflow calls the published tag, so without this an action.yml change would
+# only be exercised after it is released. Covers the outputs other workflows rely
+# on (parse, `changed`, use-cache template-only, update-matrix incl. dry-run and
+# the update-strategy / <lang>-strategy override).
+#
+# Named *_test.yml so the Merge Gate counts it (path-based); its name is in the
+# merge_gate.yml / retry-macos-runner-timeouts.yml trigger lists.
+
+on:
+  pull_request:
+    branches:
+      - 'main'
+    paths:
+      - 'action.yml'
+      - 'json2vars_setter/**'
+      - 'pyproject.toml'
+      - 'uv.lock'
+      - '.github/workflows/action_test.yml'
+  # Weekly drift check (the update job calls the live version APIs)
+  schedule:
+    - cron: '41 22 * * 3'
+  workflow_dispatch:
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+
+permissions:
+  contents: read
+
+jobs:
+  parse:
+    name: parse (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Parse the JSON as written
+        id: json2vars
+        uses: ./
+        with:
+          json-file: tests/python_project_matrix.json
+
+      - name: Check outputs
+        shell: bash
+        env:
+          CHANGED: ${{ steps.json2vars.outputs.changed }}
+          OS: ${{ steps.json2vars.outputs.os }}
+          PYTHON: ${{ steps.json2vars.outputs.versions_python }}
+        run: |
+          echo "changed=${CHANGED} os=${OS} python=${PYTHON}"
+          test "${CHANGED}" = "false"
+          python3 -c 'import json,os; assert json.loads(os.environ["OS"]); assert json.loads(os.environ["PYTHON"])' \
+            || python -c 'import json,os; assert json.loads(os.environ["OS"]); assert json.loads(os.environ["PYTHON"])'
+
+  use-cache:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Write a stale matrix JSON
+        run: |
+          mkdir -p selftest
+          echo '{"os": ["ubuntu-latest"], "versions": {"python": ["0.0.1"]}}' > selftest/matrix.json
+
+      - name: Generate from the committed cache (template-only, offline)
+        id: first
+        uses: ./
+        with:
+          json-file: selftest/matrix.json
+          use-cache: 'true'
+          template-only: 'true'
+          cache-languages: 'python'
+          output-count: '2'
+
+      - name: Generate again (nothing left to change)
+        id: second
+        uses: ./
+        with:
+          json-file: selftest/matrix.json
+          use-cache: 'true'
+          template-only: 'true'
+          cache-languages: 'python'
+          output-count: '2'
+
+      - name: Check outputs
+        env:
+          FIRST: ${{ steps.first.outputs.changed }}
+          SECOND: ${{ steps.second.outputs.changed }}
+          PYTHON: ${{ steps.second.outputs.versions_python }}
+        run: |
+          echo "first=${FIRST} second=${SECOND} python=${PYTHON}"
+          test "${FIRST}" = "true"
+          test "${SECOND}" = "false"
+          python3 -c 'import json,os; v=json.loads(os.environ["PYTHON"]); assert len(v) == 2 and "0.0.1" not in v, v'
+
+  update-matrix:
+    runs-on: ubuntu-latest
+    env:
+      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Write a stale matrix JSON
+        run: |
+          mkdir -p selftest
+          echo '{"os": ["ubuntu-latest"], "versions": {"python": ["0.0.1"], "go": ["0.0.1"]}}' > selftest/matrix.json
+          cp selftest/matrix.json selftest/original.json
+
+      - name: Dry run (must not write)
+        id: dry
+        uses: ./
+        with:
+          json-file: selftest/matrix.json
+          update-matrix: 'true'
+          update-strategy: 'stable'
+          dry-run: 'true'
+
+      - name: Update - stable everywhere, Python overridden to both
+        id: update
+        uses: ./
+        with:
+          json-file: selftest/matrix.json
+          update-matrix: 'true'
+          update-strategy: 'stable'
+          python-strategy: 'both'
+
+      - name: Check outputs
+        env:
+          DRY: ${{ steps.dry.outputs.changed }}
+          CHANGED: ${{ steps.update.outputs.changed }}
+          PYTHON: ${{ steps.update.outputs.versions_python }}
+          GO: ${{ steps.update.outputs.versions_go }}
+        run: |
+          echo "dry=${DRY} changed=${CHANGED} python=${PYTHON} go=${GO}"
+          test "${DRY}" = "false"
+          test "${CHANGED}" = "true"
+          # python-strategy: both -> stable + latest; go uses update-strategy: stable -> 1
+          python3 -c 'import json,os; p=json.loads(os.environ["PYTHON"]); g=json.loads(os.environ["GO"]); assert len(p) == 2, p; assert len(g) == 1 and g != ["0.0.1"], g'

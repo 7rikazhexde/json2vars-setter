@@ -34,11 +34,9 @@ def _inputs() -> Dict[str, Optional[str]]:
 
 
 def _table_rows() -> List[str]:
-    return [
-        line
-        for line in INPUTS_DOC.read_text(encoding="utf-8").splitlines()
-        if line.startswith("| `")
-    ]
+    """Table rows of the input sections (everything before ``## Outputs``)."""
+    inputs_part = INPUTS_DOC.read_text(encoding="utf-8").split("\n## Outputs", 1)[0]
+    return [line for line in inputs_part.splitlines() if line.startswith("| `")]
 
 
 def test_action_inputs_are_parsed() -> None:

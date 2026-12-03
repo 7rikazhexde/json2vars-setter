@@ -116,6 +116,16 @@ Uses `PAT_FOR_PUSHES` (same secret as `dependabot-auto-rebase.yml`) because writ
 Dependabot alerts API needs the repo owner's "Dependabot alerts" write permission, which
 `GITHUB_TOKEN` cannot be granted.
 
+### Action self-test (`action_test.yml`)
+
+Every other workflow calls the **published** tag (`@vX.Y.Z`), so an `action.yml` change
+would otherwise only run after it is released. `.github/workflows/action_test.yml`
+(PRs touching `action.yml` / `json2vars_setter/**` / deps, weekly, dispatch) runs the
+in-repo action with `uses: ./` and asserts the outputs workflows rely on (`changed`,
+parse on all three OSes, `use-cache` template-only, `update-matrix` incl. dry-run and the
+`update-strategy` / `<lang>-strategy` override). When you add an action input or output,
+extend it. It is named `*_test.yml`, so the Merge Gate counts it.
+
 ### Merge Gate (CI failure blocks squash-merge)
 
 CI errors must **block merge** — including a per-language failure (e.g. the Elixir
