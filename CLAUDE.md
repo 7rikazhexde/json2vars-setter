@@ -259,6 +259,17 @@ the data layer, consumed by the generation pre-check and runtime OS resolution):
 - **`compat/query.py`** — `CompatibilityIndex.is_supported(lang, version, label)` /
   `compatible_labels(...)` and `load_index(cache_file)`: the only entry point other
   features should use.
+- **`compat/policy.py`** — the `compat-policy` option (`none` default / `drop-versions` /
+  `pin-os`), wired into `generate_version_template` (filter **before** `output_count`;
+  `pin-os` looks at every language because `os` is shared) and `update_matrix_json`
+  (`drop-versions` swaps a non-installable `stable`/`latest` for the newest older
+  installable release of the same `major.minor`; fetches `COMPAT_RECENT_COUNT` releases
+  so a substitute exists). Unknown availability is always kept (warning only); every
+  change goes to the log and `$GITHUB_STEP_SUMMARY`. `action.yml` passes the input via
+  `env: COMPAT_POLICY` (never inlined into `run:`). Template-only mode stays offline
+  (cached / bundled runner labels). Tests that mock `args` must set
+  `args.compat_policy = "none"`, otherwise a `MagicMock` policy triggers a real
+  runner-label fetch.
 
 ### Entry Points
 

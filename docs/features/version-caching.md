@@ -94,6 +94,7 @@ graph TD
 | `--template-file` | Path to output template file | Default path |
 | `--existing-template` | Path to existing template to maintain structure | None |
 | `--sort` | Version sort order (desc: newest first, asc: oldest first) | desc |
+| `--compat-policy` | OS × version compatibility check for the template: `none`, `drop-versions` (drop versions not installable on every `os` label, before `--output-count`), `pin-os` (replace `*-latest` labels with a pinned label all versions install on). See [OS / Version Compatibility](os-compatibility.md) | none |
 | `--cache-only` | Update cache only, don't generate template | None |
 | `--verbose` | Output detailed logs | None |
 
@@ -124,6 +125,18 @@ python json2vars_setter/features/version_cache.py
 ```bash
 python json2vars_setter/features/version_cache.py --count 10 --output-count 3
 ```
+
+#### Only include versions installable on every OS
+
+```bash
+# Python 3.14.4/3.14.5 have no Ubuntu 26.04 (ubuntu-latest) build: skip them
+python -m json2vars_setter.features.version_cache --template-only --languages python --output-count 3 --compat-policy drop-versions
+
+# Keep the versions, pin ubuntu-latest to a release they all install on instead
+python -m json2vars_setter.features.version_cache --template-only --languages python --compat-policy pin-os
+```
+
+See [OS / Version Compatibility](os-compatibility.md) for how each policy decides.
 
 ### Cache Creation and Management
 

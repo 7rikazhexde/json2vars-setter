@@ -537,6 +537,7 @@ def test_main_function(mocker: MockFixture) -> None:
     args.incremental = False
     args.keep_existing = False
     args.sort = "desc"
+    args.compat_policy = "none"
     args.verbose = False
 
     # Mock update_versions and generate_version_template
@@ -634,6 +635,7 @@ def test_main_with_force_flag(mocker: MockFixture) -> None:
     args.incremental = False
     args.keep_existing = False
     args.sort = "desc"
+    args.compat_policy = "none"
     args.verbose = False
 
     # Mock Path.exists to control cache existence
@@ -661,6 +663,7 @@ def test_main_with_force_flag(mocker: MockFixture) -> None:
     # Test with custom parameters to cover more code paths
     args.keep_existing = True
     args.sort = "asc"
+    args.compat_policy = "none"
     args.incremental = True
 
     main()
@@ -697,6 +700,7 @@ def test_main_with_verbose(mocker: MockFixture) -> None:
     args.incremental = False
     args.keep_existing = False
     args.sort = "desc"
+    args.compat_policy = "none"
     args.verbose = True
 
     # Mock logger
@@ -736,6 +740,7 @@ def test_main_nonexistent_cache(mocker: MockFixture) -> None:
     args.incremental = False
     args.keep_existing = False
     args.sort = "desc"
+    args.compat_policy = "none"
     args.verbose = False
 
     # Mock Path.exists to simulate nonexistent cache
@@ -788,6 +793,7 @@ def test_main_integration(mocker: MockFixture) -> None:
     args.incremental = False
     args.keep_existing = False
     args.sort = "desc"
+    args.compat_policy = "none"
     args.verbose = False
 
     # Mock get_version_fetcher to return our mock fetcher
@@ -1239,6 +1245,7 @@ def test_main_function_additional_scenarios(mocker: MockFixture) -> None:
     args.incremental = True  # Incremental mode
     args.keep_existing = True
     args.sort = "asc"
+    args.compat_policy = "none"
     args.verbose = True
 
     # Set up mocks
@@ -2241,3 +2248,103 @@ def test_merge_versions_incremental_refreshes_platforms(tmp_path: Path) -> None:
     ]
     assert releases[0]["platforms"] == fresh.platforms
     assert "platforms" not in releases[1]
+
+
+def _compat_cache() -> JsonObject:
+    """A cache where python 3.14.5 has no Ubuntu 26.04 (ubuntu-latest) build"""
+    every = [
+        {"os": "linux", "os_version": "24.04", "arch": "x64"},
+        {"os": "linux", "os_version": "26.04", "arch": "x64"},
+        {"os": "macos", "os_version": None, "arch": "arm64"},
+        {"os": "windows", "os_version": None, "arch": "x64"},
+    ]
+    return {
+        "metadata": {},
+        "languages": {
+            "python": {
+                "latest": "3.14.6",
+                "stable": "3.13.9",
+                "recent_releases": [
+                    {"version": "3.14.6", "platforms": every},
+                    {"version": "3.14.5", "platforms": every[:1] + every[2:]},
+                    {"version": "3.13.9", "platforms": every},
+                ],
+            }
+        },
+    }
+
+
+@pytest.mark.parametrize(
+    "policy, expected_os, expected_python",
+    [
+        (
+            "none",
+            ["ubuntu-latest", "windows-latest", "macos-latest"],
+            ["3.14.6", "3.14.5"],
+        ),
+        (
+            "drop-versions",
+            ["ubuntu-latest", "windows-latest", "macos-latest"],
+            ["3.14.6", "3.13.9"],
+        ),
+        (
+            "pin-os",
+            ["ubuntu-24.04", "windows-latest", "macos-latest"],
+            ["3.14.6", "3.14.5"],
+        ),
+    ],
+)
+def test_generate_version_template_compat_policy(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    policy: str,
+    expected_os: List[str],
+    expected_python: List[str],
+) -> None:
+    """drop-versions filters before output_count; pin-os pins ubuntu-latest"""
+    monkeypatch.delenv("GITHUB_STEP_SUMMARY", raising=False)
+    output = tmp_path / "matrix.json"
+    generate_version_template(
+        _compat_cache(), output, output_count=2, compat_policy=policy
+    )
+    data = json.loads(output.read_text())
+    assert data["os"] == expected_os
+    assert data["versions"]["python"] == expected_python
+
+
+@pytest.mark.parametrize("template_only", [True, False])
+def test_main_compat_policy(
+    tmp_path: Path, mocker: MockFixture, template_only: bool
+) -> None:
+    """main resolves runner labels offline in template-only mode, else via the cache"""
+    cache_file = tmp_path / "cache.json"
+    cache_file.write_text(json.dumps(_compat_cache()))
+    labels = {"ubuntu-latest": "sentinel"}
+    resolve = mocker.patch(
+        "json2vars_setter.features.version_cache.resolve_runner_labels",
+        return_value=labels,
+    )
+    load = mocker.patch(
+        "json2vars_setter.features.version_cache.load_runner_labels",
+        return_value=labels,
+    )
+    mocker.patch(
+        "json2vars_setter.features.version_cache.update_versions",
+        return_value={"cache_data": _compat_cache()},
+    )
+    generate = mocker.patch(
+        "json2vars_setter.features.version_cache.generate_version_template"
+    )
+    argv = ["--cache-file", str(cache_file), "--compat-policy", "pin-os"]
+    main(argv + (["--template-only"] if template_only else []))
+
+    kwargs = generate.call_args.kwargs
+    assert kwargs["compat_policy"] == "pin-os"
+    assert kwargs["runner_labels"] is labels
+    if template_only:
+        resolve.assert_called_once()
+        assert resolve.call_args.kwargs == {"fetch": False}
+        load.assert_not_called()
+    else:
+        load.assert_called_once_with(cache_file, max_age_days=1)
+        resolve.assert_not_called()

@@ -59,6 +59,21 @@ The updater provides flexible version selection through three distinct strategie
      - Comprehensive coverage for both stability and future-proofing
      - Best for libraries and frameworks that need wide compatibility
 
+### OS-Aware Version Selection
+
+By default `stable` / `latest` are taken as-is from the version source, even if a
+listed runner can't install them (e.g. a Python patch release with no build for the
+Ubuntu release `ubuntu-latest` currently points to). Set `compat-policy` to make the
+update OS-aware:
+
+- `drop-versions`: swap a non-installable `stable` / `latest` for the newest older
+  release of the same `major.minor` line that installs on every `os` label (or drop it)
+- `pin-os`: keep the versions and replace a `*-latest` label with a pinned label they
+  all install on (e.g. `ubuntu-latest` → `ubuntu-24.04`)
+
+Changes are reported in the log and the job summary. See
+[OS / Version Compatibility](os-compatibility.md).
+
 ### Configurable Per Language
 
 One of the key advantages is the ability to specify different update strategies for each supported language, giving you fine-grained control over your testing matrix:
@@ -210,6 +225,7 @@ The Dynamic Matrix Updater accepts the following inputs:
 | `gcc-strategy` | Strategy for GCC versions | No | - |
 | `flutter-strategy` | Strategy for Flutter versions | No | - |
 | `dry-run` | Run without updating the file | No | `'false'` |
+| `compat-policy` | OS × version compatibility check: `none`, `drop-versions`, `pin-os` ([details](os-compatibility.md)) | No | `'none'` |
 
 ## How It Works
 

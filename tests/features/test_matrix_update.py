@@ -2,7 +2,8 @@ import json
 import os
 import tempfile
 from pathlib import Path
-from typing import Generator, Optional
+from typing import Generator, List, Optional
+from unittest.mock import MagicMock
 
 import pytest
 from pytest_mock import MockerFixture
@@ -320,6 +321,7 @@ def test_main_function(mocker: MockerFixture) -> None:
             "flutter": "stable",
         },
         False,
+        "none",
     )
 
     # Test with individual language flags
@@ -394,6 +396,7 @@ def test_main_function(mocker: MockerFixture) -> None:
             "flutter": "both",
         },
         True,  # dry_run=True
+        "none",
     )
 
     # Test with no language specified
@@ -591,3 +594,114 @@ def test_real_backup_creation(temp_json_file: str) -> None:
             os.unlink(json_file)
         if os.path.exists(backup_file):
             os.unlink(backup_file)
+
+
+def _compat_fetcher(mocker: MockerFixture) -> MagicMock:
+    """A fetcher whose latest (3.14.6) lacks an Ubuntu 26.04 build"""
+    from json2vars_setter.version.core.platform import Platform, platforms_to_json
+
+    every = {
+        Platform("linux", "x64", "24.04"),
+        Platform("linux", "x64", "26.04"),
+        Platform("macos", "arm64"),
+        Platform("windows", "x64"),
+    }
+    support = {
+        "3.14.6": every - {Platform("linux", "x64", "26.04")},
+        "3.14.5": every,
+        "3.13.9": every,
+    }
+
+    def annotate(releases: List[ReleaseInfo]) -> None:
+        for release in releases:
+            release.platforms = platforms_to_json(support[release.version])
+
+    fetcher = MagicMock()
+    fetcher.fetch_versions.return_value = VersionInfo(
+        latest="3.14.6",
+        stable="3.13.9",
+        recent_releases=[ReleaseInfo("3.14.6"), ReleaseInfo("3.14.5")],
+    )
+    fetcher.annotate_platform_support.side_effect = annotate
+    return fetcher
+
+
+@pytest.mark.parametrize(
+    "policy, expected_os, expected_python",
+    [
+        (
+            "drop-versions",
+            ["ubuntu-latest", "windows-latest", "macos-latest"],
+            ["3.13.9", "3.14.5"],
+        ),
+        (
+            "pin-os",
+            ["ubuntu-24.04", "windows-latest", "macos-latest"],
+            ["3.13.9", "3.14.6"],
+        ),
+    ],
+)
+def test_update_matrix_json_compat_policy(
+    tmp_path: Path,
+    mocker: MockerFixture,
+    monkeypatch: pytest.MonkeyPatch,
+    policy: str,
+    expected_os: List[str],
+    expected_python: List[str],
+) -> None:
+    """Policies swap stable/latest or pin *-latest using live platform data"""
+    from json2vars_setter.compat.runners import STATIC_RUNNER_LABELS
+    from json2vars_setter.features.matrix_update import COMPAT_RECENT_COUNT
+
+    monkeypatch.delenv("GITHUB_STEP_SUMMARY", raising=False)
+    fetcher = _compat_fetcher(mocker)
+    mocker.patch(
+        "json2vars_setter.features.matrix_update.get_version_fetcher",
+        return_value=fetcher,
+    )
+    resolve = mocker.patch(
+        "json2vars_setter.features.matrix_update.resolve_runner_labels",
+        return_value=dict(STATIC_RUNNER_LABELS),
+    )
+    matrix = tmp_path / "matrix.json"
+    matrix.write_text(
+        json.dumps(
+            {
+                "os": ["ubuntu-latest", "windows-latest", "macos-latest"],
+                "versions": {"python": ["3.12.0"]},
+            }
+        )
+    )
+    update_matrix_json(str(matrix), {"python": "both"}, compat_policy=policy)
+
+    data = json.loads(matrix.read_text())
+    assert data["os"] == expected_os
+    assert data["versions"]["python"] == expected_python
+    fetcher.fetch_versions.assert_called_once_with(recent_count=COMPAT_RECENT_COUNT)
+    resolve.assert_called_once_with({}, fetch=True)
+
+
+def test_update_matrix_json_compat_drops_everything(
+    tmp_path: Path, mocker: MockerFixture
+) -> None:
+    """A language whose versions are all dropped keeps its existing entry"""
+    from json2vars_setter.compat.runners import STATIC_RUNNER_LABELS
+
+    fetcher = _compat_fetcher(mocker)
+    fetcher.fetch_versions.return_value = VersionInfo(
+        latest="3.14.6", stable="3.14.6", recent_releases=[ReleaseInfo("3.14.6")]
+    )
+    mocker.patch(
+        "json2vars_setter.features.matrix_update.get_version_fetcher",
+        return_value=fetcher,
+    )
+    mocker.patch(
+        "json2vars_setter.features.matrix_update.resolve_runner_labels",
+        return_value=dict(STATIC_RUNNER_LABELS),
+    )
+    matrix = tmp_path / "matrix.json"
+    matrix.write_text(
+        json.dumps({"os": ["ubuntu-latest"], "versions": {"python": ["x"]}})
+    )
+    update_matrix_json(str(matrix), {"python": "latest"}, compat_policy="drop-versions")
+    assert json.loads(matrix.read_text())["versions"]["python"] == ["x"]
