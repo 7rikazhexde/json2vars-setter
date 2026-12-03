@@ -77,6 +77,10 @@ module.exports = {
           "CHANGELOG.md",
           "README.md",
           "docs/**/*.md",
+          // sync-version-refs.sh also rewrites the showcase / example READMEs;
+          // they must be listed here or the edits are never committed.
+          "examples/**/*.md",
+          "examples/**/*.yml",
           ".github/workflows/*.yml",
         ],
         message:

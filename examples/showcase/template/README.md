@@ -15,7 +15,7 @@ The action is called with **`template-only: 'true'`**, pointed at the repository
 cache file ([`.github/json2vars-setter/cache/version_cache.json`](../../../.github/json2vars-setter/cache/version_cache.json)):
 
 ```yaml
-- uses: 7rikazhexde/json2vars-setter@v1.9.1
+- uses: 7rikazhexde/json2vars-setter@v2.0.0
   with:
     json-file: examples/showcase/template/matrix.json   # generated at runtime
     use-cache: 'true'

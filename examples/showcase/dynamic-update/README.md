@@ -19,7 +19,7 @@ and a per-language strategy, which overwrites the matrix **in the runner workspa
 with the latest releases, then parses it into outputs:
 
 ```yaml
-- uses: 7rikazhexde/json2vars-setter@v1.9.1
+- uses: 7rikazhexde/json2vars-setter@v2.0.0
   with:
     json-file: examples/showcase/dynamic-update/matrix.json
     update-matrix: 'true'

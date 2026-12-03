@@ -36,7 +36,7 @@ jobs:
     steps:
       - uses: actions/checkout@v6.0.3
       - id: json2vars
-        uses: 7rikazhexde/json2vars-setter@v1.9.1
+        uses: 7rikazhexde/json2vars-setter@v2.0.0
         with:
           json-file: ${{ inputs.json-file }}
 ```
