@@ -20,6 +20,7 @@ For detailed behavior and examples, follow the links in each section.
 | Input | Default | Meaning |
 |---|---|---|
 | `json-file` | `.github/json2vars-setter/matrix.json` | The matrix JSON to parse (and to update / generate, when those steps are on) |
+| `summary` | `true` | Show the outputs (`os`, `versions_*`, …) as a table in the job summary; `'false'` turns it off |
 
 ## Dynamic update — `update-matrix`
 

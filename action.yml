@@ -120,6 +120,11 @@ inputs:
     required: false
     default: 'none'
 
+  summary:
+    description: "Show the parsed outputs (os, versions_*, ...) as a table in the job summary. 'false' turns it off"
+    required: false
+    default: 'true'
+
   # Cache Version Info Options
   use-cache:
     description: 'Whether to use cached version information'
@@ -507,7 +512,12 @@ runs:
 
         # Execute script from action directory with isolated environment
         cd "${GITHUB_ACTION_PATH}"
-        uv run --no-sync python -m json2vars_setter.features.github_output "${JSON_ABSOLUTE_PATH}" --os-resolution "${OS_RESOLUTION}"
+        PARSE_ARGS=("${JSON_ABSOLUTE_PATH}" --os-resolution "${OS_RESOLUTION}")
+        if [[ "${SUMMARY}" == "true" ]]; then
+          PARSE_ARGS+=(--summary)
+        fi
+        uv run --no-sync python -m json2vars_setter.features.github_output "${PARSE_ARGS[@]}"
       env:
         GITHUB_OUTPUT: $GITHUB_OUTPUT
         OS_RESOLUTION: ${{ inputs.os-resolution }}
+        SUMMARY: ${{ inputs.summary }}

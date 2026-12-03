@@ -209,6 +209,24 @@ label in the **output** with a pinned label when a listed version can't be insta
 on the release the alias currently points to — your JSON file is never modified. See
 [Runtime resolution](os-compatibility.md#runtime-resolution-os-resolution).
 
+## Job Summary
+
+By default the outputs are also shown as a table in the run's **job summary**, so you can
+see which OS × version legs a run used without opening the step log
+(`os-resolution` / `compat-policy` changes appear in the same summary):
+
+```text
+### json2vars-setter: outputs
+
+| Output          | Value                                   |
+|-----------------|-----------------------------------------|
+| os              | ["ubuntu-latest", "macos-latest"]       |
+| versions_python | ["3.13", "3.14"]                        |
+```
+
+Set `summary: 'false'` to turn it off (e.g. when the action runs several times in one
+job). Locally: `json2vars parse matrix.json --summary` appends to `$GITHUB_STEP_SUMMARY`.
+
 ## Considerations
 
 - **Variable Size Limits**: GitHub Actions has limits on environment variable sizes

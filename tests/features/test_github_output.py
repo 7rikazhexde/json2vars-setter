@@ -15,6 +15,7 @@ from json2vars_setter.features.github_output import (
     parse_json,
     print_output_summary,
     set_github_output,
+    write_output_summary,
 )
 from json2vars_setter.version.core.utils import JsonObject
 
@@ -478,3 +479,58 @@ def test_main_warns_about_numeric_versions(
     assert "::warning title=json2vars-setter::versions.python: 3.10" in out
     # The output itself is unchanged (warning only)
     assert "VERSIONS_PYTHON_0=3.1\n" in output_file.read_text()
+
+
+# --- job summary (--summary) ---
+
+
+def test_write_output_summary_table(monkeypatch: MonkeyPatch, tmp_path: Path) -> None:
+    summary = tmp_path / "summary.md"
+    monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(summary))
+    data = {
+        "os": ["ubuntu-latest"],
+        "versions": {"python": ["3.13", "3.14"]},
+        "deep": {"a": {"b": 1}},
+        "note": "a|b `x`",
+        "long": ["x" * 300],
+    }
+    write_output_summary(data, "/some/dir/matrix.json")
+    text = summary.read_text()
+    assert "### json2vars-setter: outputs" in text
+    assert "From `matrix.json`" in text
+    assert '| `os` | `["ubuntu-latest"]` |' in text
+    assert '| `versions_python` | `["3.13", "3.14"]` |' in text
+    assert '| `deep_a` | `{"b": 1}` |' in text
+    assert "| `note` | `a\\|b 'x'` |" in text
+    long_row = next(line for line in text.splitlines() if line.startswith("| `long`"))
+    assert long_row.endswith("...` |") and len(long_row) < 260
+
+
+@pytest.mark.parametrize("data", [{}, ["not", "a", "dict"]])
+def test_write_output_summary_skips_empty(
+    monkeypatch: MonkeyPatch, tmp_path: Path, data: object
+) -> None:
+    summary = tmp_path / "summary.md"
+    monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(summary))
+    write_output_summary(data, "matrix.json")
+    assert not summary.exists()
+
+
+def test_write_output_summary_outside_actions(
+    monkeypatch: MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.delenv("GITHUB_STEP_SUMMARY", raising=False)
+    monkeypatch.chdir(tmp_path)
+    write_output_summary({"os": ["ubuntu-latest"]}, "matrix.json")
+    assert list(tmp_path.iterdir()) == []
+
+
+@pytest.mark.parametrize("flag, expected", [(True, True), (False, False)])
+def test_main_summary_flag(
+    monkeypatch: MonkeyPatch, tmp_path: Path, flag: bool, expected: bool
+) -> None:
+    summary = tmp_path / "summary.md"
+    monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(summary))
+    monkeypatch.setenv("GITHUB_OUTPUT", str(tmp_path / "GITHUB_OUTPUT"))
+    main([MATRIX_JSON_PATH, *(["--summary"] if flag else [])])
+    assert summary.exists() is expected

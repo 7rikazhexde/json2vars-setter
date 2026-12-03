@@ -48,15 +48,24 @@ jobs:
         with:
           json-file: tests/python_project_matrix.json
 
+      - name: Parse with the job summary turned off
+        id: nosummary
+        uses: ./
+        with:
+          json-file: tests/python_project_matrix.json
+          summary: 'false'
+
       - name: Check outputs
         shell: bash
         env:
+          NOSUMMARY_OS: ${{ steps.nosummary.outputs.os }}
           CHANGED: ${{ steps.json2vars.outputs.changed }}
           OS: ${{ steps.json2vars.outputs.os }}
           PYTHON: ${{ steps.json2vars.outputs.versions_python }}
         run: |
           echo "changed=${CHANGED} os=${OS} python=${PYTHON}"
           test "${CHANGED}" = "false"
+          test "${NOSUMMARY_OS}" = "${OS}"
           python3 -c 'import json,os; assert json.loads(os.environ["OS"]); assert json.loads(os.environ["PYTHON"])' \
             || python -c 'import json,os; assert json.loads(os.environ["OS"]); assert json.loads(os.environ["PYTHON"])'
 
