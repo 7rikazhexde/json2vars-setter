@@ -213,6 +213,7 @@ on the release the alias currently points to — your JSON file is never modifie
 
 - **Variable Size Limits**: GitHub Actions has limits on environment variable sizes
 - **JSON Parsing**: List variables are serialized as JSON strings, requiring `fromJson()` when used
+- **Quote versions**: write `"3.10"`, not `3.10` - an unquoted version is a JSON number and `3.10` is read as `3.1`. A `::warning` is printed for every numeric version under `versions` ([details](../examples/troubleshooting.md#a-version-like-310-becomes-31))
 - **Naming Conflicts**: Avoid duplicate keys in your JSON as they may cause unpredictable behavior
 - **Debugging**: Use `--debug` flag with the script for verbose output when troubleshooting
 

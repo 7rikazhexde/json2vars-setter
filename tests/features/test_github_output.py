@@ -11,6 +11,7 @@ from pytest_mock import MockerFixture
 
 from json2vars_setter.features.github_output import (
     main,
+    numeric_version_warnings,
     parse_json,
     print_output_summary,
     set_github_output,
@@ -422,3 +423,58 @@ def test_main_os_resolution_flag(
         with pytest.raises(SystemExit) as excinfo:
             github_output.main([str(json_file), *bad])
         assert excinfo.value.code == 2
+
+
+# --- numeric versions (3.10 -> 3.1) ---
+
+
+def test_numeric_version_warnings_lossy_and_plain() -> None:
+    text = (
+        '{"versions": {"python": [3.10, 3.12, "3.13"], "nodejs": [20], "go": [1.20]}}'
+    )
+    messages = numeric_version_warnings(text)
+    assert len(messages) == 3
+    assert (
+        'versions.python: 3.10 is a number, not a string, and is read as 3.1. Quote it: "3.10"'
+        in messages
+    )
+    assert any(
+        m.startswith("versions.python: 3.12 is a number")
+        and "would be read as 3.1" in m
+        for m in messages
+    )
+    assert any(
+        m.startswith("versions.go: 1.20") and "read as 1.2" in m for m in messages
+    )
+    assert all(m.isascii() for m in messages)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "not json",
+        "[1.5]",
+        '{"os": ["ubuntu-latest"]}',
+        '{"versions": ["3.10"]}',
+        '{"versions": {"python": "3.10"}}',
+        '{"versions": {"python": ["3.10", "3.12"]}}',
+    ],
+)
+def test_numeric_version_warnings_none(text: str) -> None:
+    assert numeric_version_warnings(text) == []
+
+
+def test_main_warns_about_numeric_versions(
+    monkeypatch: MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    matrix = tmp_path / "matrix.json"
+    matrix.write_text('{"os": ["ubuntu-latest"], "versions": {"python": [3.10]}}')
+    output_file = tmp_path / "GITHUB_OUTPUT"
+    monkeypatch.setenv("GITHUB_OUTPUT", str(output_file))
+
+    main([str(matrix)])
+
+    out = capsys.readouterr().out
+    assert "::warning title=json2vars-setter::versions.python: 3.10" in out
+    # The output itself is unchanged (warning only)
+    assert "VERSIONS_PYTHON_0=3.1\n" in output_file.read_text()

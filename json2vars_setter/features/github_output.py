@@ -97,6 +97,52 @@ def print_output_summary(data: object) -> None:
             print(f"  {key}: {value}")
 
 
+class _FloatLiteral(str):
+    """A JSON float kept as its literal text (``3.10`` stays ``"3.10"``)."""
+
+
+def numeric_version_warnings(text: str) -> List[str]:
+    """
+    Find versions written as unquoted JSON numbers in ``versions.*`` lists.
+
+    ``[3.10, 3.12]`` is read by every JSON parser as ``[3.1, 3.12]``, so the
+    output (and the setup action) silently gets ``3.1``. Integers (``20``) are
+    exact and left alone. The output values themselves are not changed.
+
+    Args:
+        text: The raw JSON text
+
+    Returns:
+        One ASCII message per numeric version (empty when all are strings)
+    """
+    try:
+        data = json.loads(text, parse_float=_FloatLiteral)
+    except ValueError:
+        return []
+    versions = data.get("versions") if isinstance(data, dict) else None
+    if not isinstance(versions, dict):
+        return []
+    messages: List[str] = []
+    for language, values in versions.items():
+        if not isinstance(values, list):
+            continue
+        for value in values:
+            if not isinstance(value, _FloatLiteral):
+                continue
+            parsed = json.dumps(float(value))
+            if parsed != value:
+                messages.append(
+                    f"versions.{language}: {value} is a number, not a string, and "
+                    f'is read as {parsed}. Quote it: "{value}"'
+                )
+            else:
+                messages.append(
+                    f"versions.{language}: {value} is a number, not a string. Quote "
+                    f'it ("{value}") - e.g. an unquoted 3.10 would be read as 3.1'
+                )
+    return messages
+
+
 OS_RESOLUTION_FLAG = "--os-resolution"
 # Mirrors compat.resolution.OsResolution.CHOICES (kept here so plain parsing doesn't
 # import the fetchers; a test asserts the two stay equal).
@@ -188,8 +234,13 @@ def main(argv: Optional[List[str]] = None) -> None:
             sys.exit(2)
 
     # Load the JSON data from the file
-    with open(json_file, "r") as f:
-        data = json.load(f)
+    with open(json_file, "r", encoding="utf-8") as f:
+        text = f.read()
+    data = json.loads(text)
+
+    # Warn about versions written as numbers (3.10 would silently become 3.1)
+    for message in numeric_version_warnings(text):
+        print(f"::warning title=json2vars-setter::{message}")
 
     # Resolve *-latest runner labels in the os output if requested
     data = resolve_os_output(data, mode)

@@ -100,6 +100,27 @@ This guide helps you diagnose and resolve common issues when using the JSON to V
             echo "Type: ${{ typeof(steps.json2vars.outputs.versions_python) }}"
         ```
 
+### A version like `3.10` becomes `3.1`
+
+!!! Note "Symptom"
+
+    The setup action tries to install `3.1` (or Go `1.2`) although the JSON says
+    `3.10` (`1.20`), and json2vars-setter logs a warning such as
+    `versions.python: 3.10 is a number, not a string, and is read as 3.1`.
+
+!!! Note "Solutions"
+
+    Write versions as **strings**. An unquoted version is a JSON number, and every
+    JSON parser reads `3.10` as `3.1`:
+
+    ```json
+    { "versions": { "python": [3.10, 3.12] } }      // Incorrect - read as 3.1, 3.12
+    { "versions": { "python": ["3.10", "3.12"] } }  // Correct
+    ```
+
+    json2vars-setter warns about every numeric version (the output is left
+    unchanged). Integers such as Node.js `20` are exact and not reported.
+
 ### A `*-latest` runner moved and a version no longer installs { #a-latest-runner-moved-and-a-version-no-longer-installs }
 
 !!! Note "Symptom"
