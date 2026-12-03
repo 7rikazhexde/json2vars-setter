@@ -129,7 +129,7 @@ jobs:
         continue-on-error: true
         with:
           auth: ${{ secrets.GIST_TOKEN }}
-          gistID: GIST_ID_PLACEHOLDER
+          gistID: 72141dea269670563f12ddbcd5d57133
           filename: sample-os-resolution-badge.json
           label: "Sample: OS Resolution"
           message: ${{ steps.status.outputs.status }}
