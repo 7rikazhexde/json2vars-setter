@@ -38,7 +38,7 @@ jobs:
 
       - name: Set variables from JSON
         id: json2vars
-        uses: 7rikazhexde/json2vars-setter@v2.0.0
+        uses: 7rikazhexde/json2vars-setter@v2.1.0
         with:
           json-file: examples/swift/swift_project_matrix.json
           # ubuntu-latest is Ubuntu 26.04, for which swift.org publishes no toolchain

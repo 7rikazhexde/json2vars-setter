@@ -31,7 +31,7 @@ jobs:
           fetch-depth: 0
       - name: Set variables from JSON
         id: json2vars
-        uses: 7rikazhexde/json2vars-setter@v2.0.0
+        uses: 7rikazhexde/json2vars-setter@v2.1.0
         with:
           json-file: .github/json2vars-setter/sample/cicd_matrix.json
       # cicd_matrix.json pins only the minor (e.g. "3.13", not "3.13.2") on purpose:

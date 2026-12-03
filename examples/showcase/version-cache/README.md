@@ -16,7 +16,7 @@ pointed at the repository's cache file
 ([`.github/json2vars-setter/cache/version_cache.json`](../../../.github/json2vars-setter/cache/version_cache.json)):
 
 ```yaml
-- uses: 7rikazhexde/json2vars-setter@v2.0.0
+- uses: 7rikazhexde/json2vars-setter@v2.1.0
   with:
     json-file: examples/showcase/version-cache/matrix.json
     use-cache: 'true'

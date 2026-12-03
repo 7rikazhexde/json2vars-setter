@@ -1,3 +1,14 @@
+# [v2.1.0](https://github.com/7rikazhexde/json2vars-setter/compare/v2.0.0...v2.1.0) (2026-12-03)
+
+## ✨ New Features
+- [`1a5a326`](https://github.com/7rikazhexde/json2vars-setter/commit/1a5a326)  let &lt;lang&gt;-strategy override update-strategy (#759) (Issues: [`#759`](https://github.com/7rikazhexde/json2vars-setter/issues/759))
+
+## 🐛 Bug Fixes
+- [`ec0b076`](https://github.com/7rikazhexde/json2vars-setter/commit/ec0b076)  commit synced version refs in examples/ on release (#754) (Issues: [`#754`](https://github.com/7rikazhexde/json2vars-setter/issues/754))
+
+## ⬆️ Dependencies
+- [`d576bd5`](https://github.com/7rikazhexde/json2vars-setter/commit/d576bd5)  chore(data): refresh sample matrix + version cache (#751) (Issues: [`#751`](https://github.com/7rikazhexde/json2vars-setter/issues/751))
+
 # [v2.0.0](https://github.com/7rikazhexde/json2vars-setter/compare/v1.13.0...v2.0.0) (2026-12-03)
 
 ## 💥 Breaking Changes
