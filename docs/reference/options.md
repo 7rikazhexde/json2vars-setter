@@ -10,6 +10,7 @@ For a one-line-per-input summary with defaults, see [Action Inputs](inputs.md).
 | Parameter | Description | Required | Default | Notes |
 |-----------|-------------|:--------:|:-------:|-------|
 | `json-file` | Path to the JSON file | ✓ | `.github/json2vars-setter/matrix.json` | The JSON file containing matrix configuration |
+| `summary` | Show the outputs as a table in the job summary | ✗ | `true` | `'false'` turns it off; long values are truncated in the table only |
 
 ### Dynamic Update Options
 

@@ -2,7 +2,7 @@ import json
 import logging
 import os
 import sys
-from typing import Dict, List, Optional
+from typing import Dict, List, Optional, Tuple
 
 
 def set_github_output(outputs: Dict[str, str], debug: bool) -> None:
@@ -143,6 +143,57 @@ def numeric_version_warnings(text: str) -> List[str]:
     return messages
 
 
+SUMMARY_FLAG = "--summary"
+SUMMARY_TITLE = "json2vars-setter: outputs"
+SUMMARY_MAX_VALUE = 200
+
+
+def _summary_rows(data: object) -> List[Tuple[str, str]]:
+    """``(output name, value)`` pairs for the job summary, one per top-level key
+    (one level of nesting is expanded, e.g. ``versions_python``)."""
+    if not isinstance(data, dict):
+        return []
+    rows: List[Tuple[str, str]] = []
+    for key, value in data.items():
+        if isinstance(value, dict):
+            for sub_key, sub_value in value.items():
+                rows.append((f"{key}_{sub_key}".lower(), _summary_value(sub_value)))
+        else:
+            rows.append((str(key).lower(), _summary_value(value)))
+    return rows
+
+
+def _summary_value(value: object) -> str:
+    text = json.dumps(value) if isinstance(value, (list, dict)) else str(value)
+    if len(text) > SUMMARY_MAX_VALUE:
+        text = text[: SUMMARY_MAX_VALUE - 3] + "..."
+    return text.replace("|", "\\|").replace("`", "'")
+
+
+def write_output_summary(data: object, json_file: str) -> None:
+    """
+    Append a table of the outputs to the GitHub Actions job summary.
+
+    Does nothing outside GitHub Actions (``GITHUB_STEP_SUMMARY`` unset) or when
+    the JSON has no keys. Long values are truncated in the table only.
+
+    Args:
+        data: The parsed JSON (after ``os-resolution``)
+        json_file: Path of the JSON file, shown in the heading
+    """
+    summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
+    rows = _summary_rows(data)
+    if not summary_path or not rows:
+        return
+    body = "".join(f"| `{name}` | `{value}` |\n" for name, value in rows)
+    with open(summary_path, "a", encoding="utf-8") as summary:
+        summary.write(
+            f"### {SUMMARY_TITLE}\n\n"
+            f"From `{os.path.basename(json_file)}`\n\n"
+            f"| Output | Value |\n|---|---|\n{body}\n"
+        )
+
+
 OS_RESOLUTION_FLAG = "--os-resolution"
 # Mirrors compat.resolution.OsResolution.CHOICES (kept here so plain parsing doesn't
 # import the fetchers; a test asserts the two stay equal).
@@ -216,7 +267,8 @@ def main(argv: Optional[List[str]] = None) -> None:
         argv: Argument list (defaults to ``sys.argv[1:]``). The first element is
             the JSON file path; ``--debug`` enables debug output;
             ``--os-resolution none|fallback|pin`` resolves ``*-latest`` labels in
-            the ``os`` output (see ``compat/resolution.py``).
+            the ``os`` output (see ``compat/resolution.py``); ``--summary``
+            appends a table of the outputs to the job summary.
     """
     args = sys.argv[1:] if argv is None else argv
 
@@ -252,6 +304,10 @@ def main(argv: Optional[List[str]] = None) -> None:
     # Print a concise summary that scales with the matrix (only the keys present
     # in the JSON), replacing the former static per-language debug echo block.
     print_output_summary(data)
+
+    # Show the outputs in the job summary (the action's `summary` input)
+    if SUMMARY_FLAG in args:
+        write_output_summary(data, json_file)
 
 
 if __name__ == "__main__":
