@@ -180,8 +180,12 @@ failed step) is never touched.
 
 That workflow is still **reactive** — it only fires once a run *completes*, which for a job
 stuck in queue means waiting for GitHub's own ~15–25 minute auto-cancel first.
-`.github/workflows/unstick-queued-jobs.yml` closes that gap: every 5 minutes (the shortest
-interval GitHub schedules support) it scans every currently `queued`/`in_progress` run for a
+`.github/workflows/unstick-queued-jobs.yml` closes that gap. Its primary trigger is
+`workflow_run: requested` (same workflow list as `merge_gate.yml`): when a watched workflow
+starts, a watchdog job (one per head SHA via `concurrency`) re-scans every run of that commit
+once a minute for up to 60 minutes and exits when they have all completed — the `*/5`
+schedule alone ran about once a day because GitHub throttles high-frequency crons (#768);
+it stays as a backup, and `workflow_dispatch` does a one-shot scan of all runs. On each scan it checks every active run for a
 job that is still `queued`, has zero steps, and has been queued longer than
 `STUCK_MINUTES` (5) — i.e. a job that simply isn't progressing — and forces an immediate
 cancel + `reRunWorkflowFailedJobs` instead of waiting GitHub out (PR #735, 2026-12-01: three
@@ -355,8 +359,9 @@ or the addition is incomplete:
    (so a failure on a language-only PR blocks merge — the Merge Gate's aggregation is
    path-based and needs no edit, only the trigger list does; see the Merge Gate section
    above) **and `.github/workflows/retry-macos-runner-timeouts.yml`** (same list, so the
-   new language's macOS leg gets auto-retried on a runner timeout too; see the
-   Retrying macOS runner timeouts section below). **Also give it the weekly
+   new language's macOS leg gets auto-retried on a runner timeout too) **and
+   `.github/workflows/unstick-queued-jobs.yml`** (same list, so a stuck-in-queue leg is
+   retried within minutes; see the Retrying macOS runner timeouts section below). **Also give it the weekly
    `schedule` (next free staggered hour) + `workflow_dispatch` triggers** like every other
    `*_test.yml` (see the Scheduled drift detection section above) — the CI health report
    picks it up automatically by path.

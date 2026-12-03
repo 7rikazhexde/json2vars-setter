@@ -25,7 +25,57 @@ name: Unstick queued jobs
 # 20+ minutes. Shares the 6-attempt cap with retry-macos-runner-timeouts.yml
 # (both read run_attempt off the same run).
 
+#
+# Trigger (issue #768): GitHub throttles high-frequency schedules - the */5 cron
+# below ran about once a day in practice - so the primary trigger is
+# workflow_run "requested": when a watched workflow starts, a watchdog job keeps
+# scanning every run of that head SHA once a minute (up to WATCH_MINUTES) and
+# exits as soon as they have all completed. The workflow list mirrors
+# merge_gate.yml's (adding a language -> add its "<Lang> Test" line here too).
+# The schedule stays as a backup; workflow_dispatch does a one-shot scan of all
+# runs.
+
 on:
+  workflow_run:
+    workflows:
+      # core (always run on every PR)
+      - "Test on PR by matrix.json (Except Dependabot)"
+      - "Dependabot PR Check"
+      # in-repo action self-test (uses: ./)
+      - "Action Test"
+      # per-language tests
+      - "Bun Test"
+      - "Clang Test"
+      - "Crystal Test"
+      - "Dart Test"
+      - "Deno Test"
+      - ".NET Test"
+      - "Elixir Test"
+      - "Flutter Test"
+      - "GCC Test"
+      - "Go Test"
+      - "Haskell Test"
+      - "Java Test"
+      - "Julia Test"
+      - "Kotlin Test"
+      - "Node.js Test"
+      - "OCaml Test"
+      - "PHP Test"
+      - "Python Test"
+      - "Ruby Test"
+      - "Rust Test"
+      - "Swift Test"
+      - "Zig Test"
+      # sample (use-case) workflows
+      - "Sample - Conditional Matrix (PR vs full)"
+      - "Sample - Dynamic Update (scheduled maintenance)"
+      - "Sample - Monorepo"
+      - "Sample - OS Resolution (*-latest safety)"
+      - "Sample - Reusable Workflow (workflow_call)"
+      - "Sample - Single Source of Truth"
+      - "Sample - Template from Cache"
+      - "Sample - Version Cache (fewer API calls)"
+    types: [requested]
   schedule:
     - cron: '*/5 * * * *'
   workflow_dispatch:
@@ -33,15 +83,21 @@ on:
 permissions:
   actions: write
 
+# One watchdog per commit: later "requested" events for the same SHA wait (or are
+# superseded) while one is already watching every run of that SHA.
 concurrency:
-  group: unstick-queued-jobs
+  group: unstick-queued-jobs-${{ github.event.workflow_run.head_sha || 'scan' }}
   cancel-in-progress: false
 
 jobs:
   unstick:
     runs-on: ubuntu-latest
+    timeout-minutes: 70
     env:
       STUCK_MINUTES: 5
+      # workflow_run mode: how long to keep watching one commit's runs
+      WATCH_MINUTES: 60
+      HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
       # 6 total attempts = 1 original + 5 retries (same cap as
       # retry-macos-runner-timeouts.yml).
       MAX_ATTEMPTS: 6
@@ -53,54 +109,75 @@ jobs:
             const { owner, repo } = context.repo;
             const stuckMs = Number(process.env.STUCK_MINUTES) * 60 * 1000;
             const maxAttempts = Number(process.env.MAX_ATTEMPTS);
-            const now = Date.now();
+            const headSha = process.env.HEAD_SHA || "";
+            const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+            const ACTIVE = new Set(["queued", "in_progress", "waiting", "requested", "pending"]);
 
-            const seenRunIds = new Set();
-
-            for (const status of ["queued", "in_progress"]) {
-              const runs = await github.paginate(github.rest.actions.listWorkflowRunsForRepo, {
-                owner, repo, status, per_page: 100,
+            // Cancel + re-run one run if a job has been queued > STUCK_MINUTES with
+            // zero steps (never touches a job that started running steps).
+            async function retryIfStuck(run) {
+              if (run.run_attempt >= maxAttempts) return;
+              const jobs = await github.paginate(
+                github.rest.actions.listJobsForWorkflowRunAttempt,
+                { owner, repo, run_id: run.id, attempt_number: run.run_attempt, per_page: 100 },
+              );
+              const now = Date.now();
+              const stuck = jobs.filter((j) => {
+                if (j.status !== "queued" || (j.steps || []).length !== 0) return false;
+                const queuedSince = new Date(j.started_at ?? j.created_at ?? run.run_started_at).getTime();
+                return now - queuedSince > stuckMs;
               });
+              if (stuck.length === 0) return;
 
-              for (const run of runs) {
-                if (seenRunIds.has(run.id)) continue;
-                seenRunIds.add(run.id);
+              core.info(`Run ${run.id} (${run.name}, attempt ${run.run_attempt}): ${stuck.length} job(s) queued > ${process.env.STUCK_MINUTES}m with zero steps (${stuck.map((j) => j.name).join(", ")}). Cancelling and retrying now instead of waiting for GitHub's own timeout.`);
+              await github.rest.actions.cancelWorkflowRun({ owner, repo, run_id: run.id });
 
-                if (run.run_attempt >= maxAttempts) continue;
-
-                const jobs = await github.paginate(
-                  github.rest.actions.listJobsForWorkflowRunAttempt,
-                  { owner, repo, run_id: run.id, attempt_number: run.run_attempt, per_page: 100 },
-                );
-
-                const stuck = jobs.filter((j) => {
-                  if (j.status !== "queued" || (j.steps || []).length !== 0) return false;
-                  const queuedSince = new Date(j.started_at ?? j.created_at ?? run.run_started_at).getTime();
-                  return now - queuedSince > stuckMs;
-                });
-
-                if (stuck.length === 0) continue;
-
-                core.info(`Run ${run.id} (${run.name}, attempt ${run.run_attempt}): ${stuck.length} job(s) queued > ${process.env.STUCK_MINUTES}m with zero steps (${stuck.map((j) => j.name).join(", ")}). Cancelling and retrying now instead of waiting for GitHub's own timeout.`);
-
-                await github.rest.actions.cancelWorkflowRun({ owner, repo, run_id: run.id });
-
-                let cancelled = false;
-                for (let i = 0; i < 12; i++) {
-                  await new Promise((r) => setTimeout(r, 10000));
-                  const { data: latest } = await github.rest.actions.getWorkflowRun({ owner, repo, run_id: run.id });
-                  if (latest.status === "completed") {
-                    cancelled = true;
-                    break;
-                  }
+              let cancelled = false;
+              for (let i = 0; i < 12; i++) {
+                await sleep(10000);
+                const { data: latest } = await github.rest.actions.getWorkflowRun({ owner, repo, run_id: run.id });
+                if (latest.status === "completed") {
+                  cancelled = true;
+                  break;
                 }
-
-                if (!cancelled) {
-                  core.warning(`Run ${run.id} had not finished cancelling after 2 minutes; leaving the retry for the next 5-minute tick.`);
-                  continue;
-                }
-
-                await github.rest.actions.reRunWorkflowFailedJobs({ owner, repo, run_id: run.id });
-                core.info(`Re-ran failed jobs for run ${run.id} (attempt ${run.run_attempt} -> ${run.run_attempt + 1}).`);
               }
+              if (!cancelled) {
+                core.warning(`Run ${run.id} had not finished cancelling after 2 minutes; leaving the retry for the next check.`);
+                return;
+              }
+              await github.rest.actions.reRunWorkflowFailedJobs({ owner, repo, run_id: run.id });
+              core.info(`Re-ran failed jobs for run ${run.id} (attempt ${run.run_attempt} -> ${run.run_attempt + 1}).`);
             }
+
+            if (!headSha) {
+              // schedule / workflow_dispatch: one pass over every active run
+              const seen = new Set();
+              for (const status of ["queued", "in_progress"]) {
+                const runs = await github.paginate(github.rest.actions.listWorkflowRunsForRepo, {
+                  owner, repo, status, per_page: 100,
+                });
+                for (const run of runs) {
+                  if (seen.has(run.id) || run.id === context.runId) continue;
+                  seen.add(run.id);
+                  await retryIfStuck(run);
+                }
+              }
+              return;
+            }
+
+            // workflow_run: watch every run of this commit until all have completed
+            core.info(`Watching runs of ${headSha} for up to ${process.env.WATCH_MINUTES} minutes.`);
+            const deadline = Date.now() + Number(process.env.WATCH_MINUTES) * 60 * 1000;
+            while (Date.now() < deadline) {
+              const runs = (await github.paginate(github.rest.actions.listWorkflowRunsForRepo, {
+                owner, repo, head_sha: headSha, per_page: 100,
+              })).filter((run) => run.id !== context.runId);
+              const active = runs.filter((run) => ACTIVE.has(run.status));
+              if (active.length === 0) {
+                core.info(`All ${runs.length} run(s) of ${headSha} have completed.`);
+                return;
+              }
+              for (const run of active) await retryIfStuck(run);
+              await sleep(60000);
+            }
+            core.info(`Stopped watching ${headSha} after ${process.env.WATCH_MINUTES} minutes.`);
