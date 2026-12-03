@@ -3,10 +3,11 @@ import os
 import platform
 import subprocess
 from pathlib import Path
-from typing import Dict
+from typing import Dict, List
 
 import pytest
 from _pytest.monkeypatch import MonkeyPatch
+from pytest_mock import MockerFixture
 
 from json2vars_setter.features.github_output import (
     main,
@@ -317,3 +318,107 @@ def test_empty_file_handling(monkeypatch: MonkeyPatch, tmp_path: Path) -> None:
         content = f.read()
 
     assert "TEST=value\n" in content
+
+
+MATRIX: JsonObject = {
+    "os": ["ubuntu-latest", "macos-latest"],
+    "versions": {"python": ["3.14.4"], "notes": "not-a-list"},
+}
+
+
+@pytest.mark.parametrize(
+    "data",
+    [
+        ["not", "a", "dict"],
+        {"os": "ubuntu-latest"},
+        {"os": ["ubuntu-latest", 1]},
+    ],
+)
+def test_resolve_os_output_passthrough(data: object) -> None:
+    """Non-matrix data and none mode are returned untouched"""
+    from json2vars_setter.features.github_output import resolve_os_output
+
+    assert resolve_os_output(data, "fallback") is data
+    assert resolve_os_output(MATRIX, "none") is MATRIX
+
+
+def test_resolve_os_output_reports(
+    mocker: MockerFixture, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Problems become ::warning annotations, notes plain lines; JSON not mutated"""
+    from json2vars_setter.compat.policy import CompatReport
+    from json2vars_setter.features.github_output import resolve_os_output
+
+    labels = mocker.patch(
+        "json2vars_setter.compat.runners.resolve_runner_labels", return_value={}
+    )
+    index = mocker.patch("json2vars_setter.compat.resolution.live_index")
+
+    def fake_resolve(
+        idx: object,
+        os_labels: List[str],
+        versions: Dict[str, List[str]],
+        mode: str,
+        report: CompatReport,
+    ) -> List[str]:
+        assert versions == {"python": ["3.14.4"]}
+        report.add("ubuntu-latest -> ubuntu-24.04: python 3.14.4 - no build")
+        report.note("macos-latest -> macos-26: pinned")
+        return ["ubuntu-24.04", "macos-26"]
+
+    mocker.patch(
+        "json2vars_setter.compat.resolution.resolve_os", side_effect=fake_resolve
+    )
+    summary = mocker.patch.object(CompatReport, "write_summary")
+
+    result = resolve_os_output(MATRIX, "pin")
+
+    assert isinstance(result, dict)
+    assert result["os"] == ["ubuntu-24.04", "macos-26"]
+    assert MATRIX["os"] == ["ubuntu-latest", "macos-latest"]
+    out = capsys.readouterr().out
+    assert "::warning title=os-resolution::ubuntu-latest -> ubuntu-24.04" in out
+    assert "os-resolution: macos-latest -> macos-26: pinned" in out
+    labels.assert_called_once_with({})
+    index.assert_called_once()
+    summary.assert_called_once()
+
+
+def test_resolve_os_output_never_fails(
+    mocker: MockerFixture, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Any error passes os through unchanged with a warning"""
+    from json2vars_setter.features.github_output import resolve_os_output
+
+    mocker.patch(
+        "json2vars_setter.compat.runners.resolve_runner_labels",
+        side_effect=RuntimeError("offline"),
+    )
+    assert resolve_os_output(MATRIX, "fallback") is MATRIX
+    assert "os passed through unchanged" in capsys.readouterr().out
+
+
+def test_main_os_resolution_flag(
+    tmp_path: Path, monkeypatch: MonkeyPatch, mocker: MockerFixture
+) -> None:
+    """--os-resolution is validated and its resolved os is written to the output"""
+    from json2vars_setter.features import github_output
+
+    json_file = tmp_path / "matrix.json"
+    json_file.write_text(json.dumps(MATRIX))
+    out_file = tmp_path / "out"
+    monkeypatch.setenv("GITHUB_OUTPUT", str(out_file))
+    resolve = mocker.patch.object(
+        github_output,
+        "resolve_os_output",
+        side_effect=lambda data, mode: {**data, "os": ["ubuntu-24.04"]},
+    )
+    github_output.main([str(json_file), "--os-resolution", "fallback"])
+    resolve.assert_called_once()
+    assert resolve.call_args.args[1] == "fallback"
+    assert 'OS=["ubuntu-24.04"]' in out_file.read_text()
+
+    for bad in (["--os-resolution", "sometimes"], ["--os-resolution"]):
+        with pytest.raises(SystemExit) as excinfo:
+            github_output.main([str(json_file), *bad])
+        assert excinfo.value.code == 2

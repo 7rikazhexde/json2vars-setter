@@ -56,3 +56,24 @@ def test_supports() -> None:
     assert supports(None, runner) is None
     assert supports(frozenset(), runner) is False
     assert supports(frozenset({Platform("macos", "arm64")}), runner) is True
+
+
+def test_lookup_support() -> None:
+    """Exact, partial-line union, numeric miss, and non-numeric specs"""
+    from json2vars_setter.version.core.platform import lookup_support
+
+    linux = frozenset({Platform("linux", "x64", "24.04")})
+    windows = frozenset({Platform("windows", "x64")})
+    table = {
+        "3.13.18": linux,  # source-only security release: Linux builds only
+        "3.13.17": linux | windows,
+        "3.13.0rc1": frozenset({Platform("macos", "arm64")}),
+        "6.2": windows,
+    }
+    assert lookup_support(table, "3.13.18") == linux
+    assert lookup_support(table, " 3.13 ") == linux | windows
+    assert lookup_support(table, "3") == linux | windows
+    assert lookup_support(table, "6.2") == windows  # a release name wins
+    assert lookup_support(table, "3.12") == frozenset()
+    assert lookup_support(table, "3.x") is None
+    assert lookup_support(table, ">=3.10") is None

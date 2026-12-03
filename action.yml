@@ -108,6 +108,18 @@ inputs:
     required: false
     default: 'none'
 
+  # Runtime runner label resolution (applies to the os output; JSON is not modified)
+  os-resolution:
+    description: >-
+      Resolve *-latest runner labels in the os output at run time.
+      none: pass os through unchanged (default). fallback: keep a *-latest label
+      while every listed version installs on it, otherwise output the newest pinned
+      label of the same OS / arch that supports them all (with a warning).
+      pin: always output the concrete label each alias points to now
+      (e.g. ubuntu-latest -> ubuntu-26.04), with the same fallback.
+    required: false
+    default: 'none'
+
   # Cache Version Info Options
   use-cache:
     description: 'Whether to use cached version information'
@@ -466,6 +478,7 @@ runs:
 
         # Execute script from action directory with isolated environment
         cd ${{ github.action_path }}
-        uv run --no-sync python -m json2vars_setter.features.github_output "${JSON_ABSOLUTE_PATH}"
+        uv run --no-sync python -m json2vars_setter.features.github_output "${JSON_ABSOLUTE_PATH}" --os-resolution "${OS_RESOLUTION}"
       env:
         GITHUB_OUTPUT: $GITHUB_OUTPUT
+        OS_RESOLUTION: ${{ inputs.os-resolution }}

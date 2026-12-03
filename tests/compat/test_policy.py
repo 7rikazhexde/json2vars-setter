@@ -207,3 +207,15 @@ def test_pin_os_no_candidate(index: CompatibilityIndex) -> None:
     assert pin_os(index, ["ubuntu-26.04"], versions, report) == ["ubuntu-26.04"]
     assert len(report.lines) == 2
     assert all("no pinned label supports them all" in line for line in report.lines)
+
+
+def test_report_notes_in_summary(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Notes alone still produce a summary, after the warnings"""
+    summary = tmp_path / "summary.md"
+    monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(summary))
+    report = CompatReport()
+    report.note("macos-latest -> macos-26: pinned")
+    report.write_summary("T")
+    assert summary.read_text() == "### T\n\n- macos-latest -> macos-26: pinned\n\n"

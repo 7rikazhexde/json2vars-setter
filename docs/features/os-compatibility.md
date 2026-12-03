@@ -14,6 +14,16 @@ combination while it **generates** (version cache template) or **updates** (dyna
 update) a matrix JSON, so the matrix it writes only contains combinations that can be
 installed. The JSON format does not change — it is still `os` × `versions`.
 
+json2vars-setter offers two complementary options:
+
+| Option | When it acts | What it changes |
+|---|---|---|
+| [`compat-policy`](#policies) | When a matrix JSON is **generated or updated** (`use-cache`, `update-matrix`) | The JSON written (versions or `os` labels) |
+| [`os-resolution`](#runtime-resolution-os-resolution) | **Every run**, when the `os` output is produced | Only the `os` output — the JSON file is never modified |
+
+Use `compat-policy` to keep the committed JSON correct, and `os-resolution` to stay
+safe when a `*-latest` alias moves **after** the JSON was written, without a PR.
+
 ## Policies
 
 | Policy | What it does | When to use |
@@ -95,10 +105,52 @@ is kept and the problem is reported.
     json2vars update-matrix --python both --compat-policy pin-os --dry-run
     ```
 
+## Runtime resolution (`os-resolution`)
+
+Writing `ubuntu-latest` in the JSON is convenient, but the label silently starts to
+mean a new OS release one day. `os-resolution` checks, at run time, that every version
+in the JSON installs on each `*-latest` label and adjusts **only the `os` output**:
+
+| Mode | Behavior |
+|---|---|
+| `none` (default) | Pass `os` through unchanged |
+| `fallback` | Keep a `*-latest` label while every listed version installs on it; otherwise output the newest **pinned** label of the same OS / arch on which they all install, and emit a `::warning` |
+| `pin` | Always output the concrete label each alias points to today (`ubuntu-latest` → `ubuntu-26.04`, `macos-latest` → `macos-26`) for reproducible runs, with the same fallback as above |
+
+```yaml
+- id: json2vars
+  uses: 7rikazhexde/json2vars-setter@v1.13.0
+  with:
+    json-file: .github/json2vars-setter/matrix.json
+    os-resolution: fallback
+
+# later: runs-on: ${{ matrix.os }} with os: ${{ fromJson(needs.<job>.outputs.os) }}
+```
+
+With `os: ["ubuntu-latest", "windows-latest", "macos-latest"]` and Python `3.14.4` in
+the JSON (no Ubuntu 26.04 build), `fallback` outputs
+`["ubuntu-24.04", "windows-latest", "macos-latest"]` and warns:
+
+```text
+ubuntu-latest -> ubuntu-24.04: python 3.14.4 - no build for ubuntu-latest (Ubuntu 26.04 x64)
+```
+
+- Version specs are judged like the setup actions resolve them: an exact release
+  (`3.14.4`) by its own builds, a partial one (`3.13`) by every platform some release
+  of that line has a build for. Non-numeric specs (`3.x`, `>=3.10`) are unknown.
+- Availability is looked up live for the versions in the JSON (no version cache
+  needed); only languages with an availability source make a request.
+- Self-hosted / custom labels and anything unknown pass through unchanged. If the
+  lookup fails entirely, `os` is passed through with a warning — **the step never
+  fails because of resolution**.
+- macOS aliases can change architecture between releases; replacements always keep the
+  alias's current OS family **and** architecture.
+
 ## Reporting
 
 Every dropped version, swapped version, and replaced label is logged with its reason
-and, on GitHub Actions, appended to the **job summary**:
+and, on GitHub Actions, appended to the **job summary** (`os-resolution` also emits a
+`::warning` annotation per replacement):
 
 ```text
 ### json2vars-setter: OS / version compatibility

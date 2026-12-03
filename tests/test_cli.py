@@ -75,6 +75,16 @@ def test_parse_without_debug(mocker: MockerFixture) -> None:
     mock_main.assert_called_once_with(["matrix.json"])
 
 
+def test_parse_forwards_os_resolution(mocker: MockerFixture) -> None:
+    """parse forwards --os-resolution to github_output.main"""
+    mock_main = mocker.patch("json2vars_setter.cli.github_output.main")
+
+    result = runner.invoke(app, ["parse", "matrix.json", "--os-resolution", "pin"])
+
+    assert result.exit_code == 0
+    mock_main.assert_called_once_with(["matrix.json", "--os-resolution", "pin"])
+
+
 def test_cache_version_bridges_options(mocker: MockerFixture) -> None:
     """cache-version reconstructs an argv list for version_cache.main"""
     mock_main = mocker.patch("json2vars_setter.cli.version_cache.main")

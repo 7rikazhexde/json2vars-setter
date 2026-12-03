@@ -132,17 +132,25 @@ This guide helps you diagnose and resolve common issues when using the JSON to V
        [swift.org install API](https://www.swift.org/api/v1/install/releases.json)
        (`platforms` per release).
 
-    2. **Pin the affected leg to the previous runner** at `runs-on`, keeping the label
+    2. **Let json2vars-setter resolve it**: set `os-resolution: fallback` on the action
+       (or `compat-policy: pin-os` / `drop-versions` when you generate the JSON). The
+       `os` output then uses a runner every listed version installs on, with a
+       warning explaining why — see
+       [OS / Version Compatibility](../features/os-compatibility.md). This covers
+       languages with availability data (Python, Swift); for others, use the manual
+       options below.
+
+    3. **Pin the affected leg to the previous runner** at `runs-on`, keeping the label
        in your matrix JSON so it still documents what you support:
 
         ```yaml
         runs-on: ${{ matrix.os == 'ubuntu-latest' && 'ubuntu-24.04' || matrix.os }}
         ```
 
-    3. **Or drop / replace the version** in the matrix JSON if newer versions of the
+    4. **Or drop / replace the version** in the matrix JSON if newer versions of the
        same line install fine (e.g. use `3.14.6` instead of `3.14.4`).
 
-    4. **Remove the workaround** once upstream publishes builds for the new OS.
+    5. **Remove the workaround** once upstream publishes builds for the new OS.
        Record why it exists and when it can go, as this repository does in
        [Compatibility Notes](../reference/compatibility-notes.md).
 

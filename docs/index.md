@@ -33,7 +33,7 @@ By centralizing your configuration in JSON files, you gain the ability to easily
 - **JSON Parsing**: Convert JSON files into GitHub Actions output variables for use in your workflows
 - **Dynamic Version Management**: Automatically update your testing matrix with latest language versions from official sources
 - **Version Caching**: Cache version information to reduce API calls and improve workflow performance
-- **OS-Aware Matrices**: Optionally check every OS × version combination when generating or updating the matrix (`compat-policy`), so a moving `*-latest` runner doesn't break CI
+- **OS-Aware Matrices**: Optionally check every OS × version combination when generating or updating the matrix (`compat-policy`), and resolve `*-latest` runner labels at run time (`os-resolution`), so a moving `*-latest` runner doesn't break CI
 - **Support for Multiple Languages**: Compatible with Python, Ruby, Node.js, Go, Rust, PHP, .NET (C#), Java, Deno, Bun, Zig, Elixir, Dart, and Swift
 - **Flexible Configuration**: Maintain a single source of truth for your matrix testing environments
 

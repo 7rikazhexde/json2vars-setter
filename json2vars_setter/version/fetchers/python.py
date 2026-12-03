@@ -6,7 +6,11 @@ import requests
 
 from json2vars_setter.version.core.base import BaseVersionFetcher
 from json2vars_setter.version.core.exceptions import ParseError
-from json2vars_setter.version.core.platform import Platform, normalize_arch
+from json2vars_setter.version.core.platform import (
+    Platform,
+    lookup_support,
+    normalize_arch,
+)
 from json2vars_setter.version.core.utils import (
     JsonObject,
     ReleaseInfo,
@@ -92,13 +96,14 @@ class PythonVersionFetcher(BaseVersionFetcher):
         """
         Platforms actions/setup-python has a prebuilt ``version`` for.
 
-        A version missing from the manifest has no build anywhere (empty set);
-        an unreachable manifest makes every version unknown (None).
+        Partial specs ("3.13") cover every platform some release of that line has; a
+        numeric version missing from the manifest has no build anywhere (empty
+        set); non-numeric specs and an unreachable manifest are unknown (None).
         """
         manifest = self._load_manifest()
         if manifest is None:
             return None
-        return manifest.get(version, frozenset())
+        return lookup_support(manifest, version)
 
     def _is_stable_tag(self, tag: JsonObject) -> bool:
         """

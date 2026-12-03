@@ -68,11 +68,18 @@ release yet.
 Error: Version "26.04" of Ubuntu is not supported
 ```
 
-This is not only an action limitation: swift.org itself publishes **no Ubuntu 26.04
-toolchain** for any release yet (6.2, 6.2.1 … 6.3.3 all list Ubuntu 22.04 / 24.04
-only, per `https://www.swift.org/api/v1/install/releases.json`), so switching to
-another installer (e.g. setup-swift v3 / Swiftly) would not help on 26.04 either.
+This is not only an action limitation: swift.org publishes **no Ubuntu 26.04
+toolchain** for the matrix versions (6.2, 6.2.1 … 6.3.3 list Ubuntu 22.04 / 24.04 only,
+per `https://www.swift.org/api/v1/install/releases.json`; 26.04 toolchains start with
+6.4.0), so switching to another installer would not help for these versions either.
 Found by the weekly drift-detection runs (see CLAUDE.md).
+
+!!! tip "Superseded by `os-resolution`"
+    This hand-written `runs-on` mapping is exactly what the action's
+    [`os-resolution: fallback`](../features/os-compatibility.md#runtime-resolution-os-resolution)
+    does automatically (swift.org availability is one of its data sources). Once
+    `swift_test.yml` uses a released action version that has the input, replace the
+    mapping with `os-resolution: fallback` and `runs-on: ${{ matrix.os }}`.
 
 ### How to restore
 
@@ -100,7 +107,9 @@ new macOS 26 SDK. Zig's bundled libc shim does not yet recognise the SDK's
 revised symbol layout, causing linker errors for basic C library symbols
 (`_abort`, `_bzero`, `_free`, `_clock_gettime`, etc.) even in a minimal program.
 
-This is an upstream Zig issue unrelated to `json2vars-setter`. The matrix JSON
+This is an upstream Zig issue unrelated to `json2vars-setter`. It is **not** covered
+by `os-resolution`: the failure is a linker/SDK incompatibility, not a missing build,
+and there is no availability data source for Zig. The matrix JSON
 keeps `macos-latest` to accurately show the action supports that platform;
 only the actual runner used in CI is temporarily downgraded.
 
