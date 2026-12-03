@@ -277,7 +277,7 @@ runs:
     - name: Install dependencies
       shell: bash
       run: |
-        cd ${{ github.action_path }}
+        cd "${GITHUB_ACTION_PATH}"
         uv sync --no-dev --frozen
 
     # Dynamic matrix update (highest priority)
@@ -392,7 +392,7 @@ runs:
         ARGS+=("--verbose")
 
         # Execute update script using uv with isolated environment
-        cd ${{ github.action_path }}
+        cd "${GITHUB_ACTION_PATH}"
         uv run --no-sync python -m json2vars_setter.features.matrix_update "${ARGS[@]}"
 
         # changed=true only when the JSON file now differs from the snapshot
@@ -479,7 +479,7 @@ runs:
         echo "  Template file: ${JSON_FILE}"
 
         # Execute cache version info script using uv with isolated environment
-        cd ${{ github.action_path }}
+        cd "${GITHUB_ACTION_PATH}"
         uv run --no-sync python -m json2vars_setter.features.version_cache "${ARGS[@]}"
 
         # changed=true only when the JSON file now differs from the snapshot
@@ -506,7 +506,7 @@ runs:
         fi
 
         # Execute script from action directory with isolated environment
-        cd ${{ github.action_path }}
+        cd "${GITHUB_ACTION_PATH}"
         uv run --no-sync python -m json2vars_setter.features.github_output "${JSON_ABSOLUTE_PATH}" --os-resolution "${OS_RESOLUTION}"
       env:
         GITHUB_OUTPUT: $GITHUB_OUTPUT
