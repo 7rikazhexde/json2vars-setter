@@ -20,7 +20,7 @@ The example matrix runs on **Ubuntu / Windows / macOS**:
 
 `ubuntu-latest`, `windows-latest`, `macos-latest`
 
-Any GitHub-hosted runner the setup action supports also works - the OS list is just the `os` array in your matrix JSON.
+The OS list is just the `os` array in your matrix JSON, so other GitHub-hosted runners can be used too. Note that `*-latest` labels move to a new OS release over time, and the new image may not have builds of every version yet - see [Troubleshooting](../examples/troubleshooting.md#a-latest-runner-moved-and-a-version-no-longer-installs).
 
 ## Supported versions
 
