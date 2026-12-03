@@ -19,7 +19,7 @@ inputs:
 
   # Update Strategy Option
   update-strategy:
-    description: 'Default update strategy for all languages (stable, latest, or both)'
+    description: 'Default update strategy for all languages (stable, latest, or both); a <lang>-strategy input overrides it for that language'
     required: false  # Optional
 
   # Language-specific Update Strategies
@@ -298,77 +298,77 @@ runs:
           exit 1
         fi
 
-        # Apply common strategy to all languages if specified
+        # update-strategy is the default for every language; a <lang>-strategy
+        # input overrides it for that language (matrix_update merges the two)
         if [[ -n "${{ inputs.update-strategy }}" ]]; then
           ARGS+=("--all" "${{ inputs.update-strategy }}")
-        else
-          # Apply individual strategies for each language if specified
-          if [[ -n "${{ inputs.python-strategy }}" ]]; then
-            ARGS+=("--python" "${{ inputs.python-strategy }}")
-          fi
-          if [[ -n "${{ inputs.nodejs-strategy }}" ]]; then
-            ARGS+=("--nodejs" "${{ inputs.nodejs-strategy }}")
-          fi
-          if [[ -n "${{ inputs.ruby-strategy }}" ]]; then
-            ARGS+=("--ruby" "${{ inputs.ruby-strategy }}")
-          fi
-          if [[ -n "${{ inputs.go-strategy }}" ]]; then
-            ARGS+=("--go" "${{ inputs.go-strategy }}")
-          fi
-          if [[ -n "${{ inputs.rust-strategy }}" ]]; then
-            ARGS+=("--rust" "${{ inputs.rust-strategy }}")
-          fi
-          if [[ -n "${{ inputs.php-strategy }}" ]]; then
-            ARGS+=("--php" "${{ inputs.php-strategy }}")
-          fi
-          if [[ -n "${{ inputs.dotnet-strategy }}" ]]; then
-            ARGS+=("--dotnet" "${{ inputs.dotnet-strategy }}")
-          fi
-          if [[ -n "${{ inputs.java-strategy }}" ]]; then
-            ARGS+=("--java" "${{ inputs.java-strategy }}")
-          fi
-          if [[ -n "${{ inputs.deno-strategy }}" ]]; then
-            ARGS+=("--deno" "${{ inputs.deno-strategy }}")
-          fi
-          if [[ -n "${{ inputs.bun-strategy }}" ]]; then
-            ARGS+=("--bun" "${{ inputs.bun-strategy }}")
-          fi
-          if [[ -n "${{ inputs.zig-strategy }}" ]]; then
-            ARGS+=("--zig" "${{ inputs.zig-strategy }}")
-          fi
-          if [[ -n "${{ inputs.elixir-strategy }}" ]]; then
-            ARGS+=("--elixir" "${{ inputs.elixir-strategy }}")
-          fi
-          if [[ -n "${{ inputs.dart-strategy }}" ]]; then
-            ARGS+=("--dart" "${{ inputs.dart-strategy }}")
-          fi
-          if [[ -n "${{ inputs.swift-strategy }}" ]]; then
-            ARGS+=("--swift" "${{ inputs.swift-strategy }}")
-          fi
-          if [[ -n "${{ inputs.julia-strategy }}" ]]; then
-            ARGS+=("--julia" "${{ inputs.julia-strategy }}")
-          fi
-          if [[ -n "${{ inputs.crystal-strategy }}" ]]; then
-            ARGS+=("--crystal" "${{ inputs.crystal-strategy }}")
-          fi
-          if [[ -n "${{ inputs.haskell-strategy }}" ]]; then
-            ARGS+=("--haskell" "${{ inputs.haskell-strategy }}")
-          fi
-          if [[ -n "${{ inputs.ocaml-strategy }}" ]]; then
-            ARGS+=("--ocaml" "${{ inputs.ocaml-strategy }}")
-          fi
-          if [[ -n "${{ inputs.kotlin-strategy }}" ]]; then
-            ARGS+=("--kotlin" "${{ inputs.kotlin-strategy }}")
-          fi
-          if [[ -n "${{ inputs.clang-strategy }}" ]]; then
-            ARGS+=("--clang" "${{ inputs.clang-strategy }}")
-          fi
-          if [[ -n "${{ inputs.gcc-strategy }}" ]]; then
-            ARGS+=("--gcc" "${{ inputs.gcc-strategy }}")
-          fi
-          if [[ -n "${{ inputs.flutter-strategy }}" ]]; then
-            ARGS+=("--flutter" "${{ inputs.flutter-strategy }}")
-          fi
+        fi
+        # Per-language strategies
+        if [[ -n "${{ inputs.python-strategy }}" ]]; then
+          ARGS+=("--python" "${{ inputs.python-strategy }}")
+        fi
+        if [[ -n "${{ inputs.nodejs-strategy }}" ]]; then
+          ARGS+=("--nodejs" "${{ inputs.nodejs-strategy }}")
+        fi
+        if [[ -n "${{ inputs.ruby-strategy }}" ]]; then
+          ARGS+=("--ruby" "${{ inputs.ruby-strategy }}")
+        fi
+        if [[ -n "${{ inputs.go-strategy }}" ]]; then
+          ARGS+=("--go" "${{ inputs.go-strategy }}")
+        fi
+        if [[ -n "${{ inputs.rust-strategy }}" ]]; then
+          ARGS+=("--rust" "${{ inputs.rust-strategy }}")
+        fi
+        if [[ -n "${{ inputs.php-strategy }}" ]]; then
+          ARGS+=("--php" "${{ inputs.php-strategy }}")
+        fi
+        if [[ -n "${{ inputs.dotnet-strategy }}" ]]; then
+          ARGS+=("--dotnet" "${{ inputs.dotnet-strategy }}")
+        fi
+        if [[ -n "${{ inputs.java-strategy }}" ]]; then
+          ARGS+=("--java" "${{ inputs.java-strategy }}")
+        fi
+        if [[ -n "${{ inputs.deno-strategy }}" ]]; then
+          ARGS+=("--deno" "${{ inputs.deno-strategy }}")
+        fi
+        if [[ -n "${{ inputs.bun-strategy }}" ]]; then
+          ARGS+=("--bun" "${{ inputs.bun-strategy }}")
+        fi
+        if [[ -n "${{ inputs.zig-strategy }}" ]]; then
+          ARGS+=("--zig" "${{ inputs.zig-strategy }}")
+        fi
+        if [[ -n "${{ inputs.elixir-strategy }}" ]]; then
+          ARGS+=("--elixir" "${{ inputs.elixir-strategy }}")
+        fi
+        if [[ -n "${{ inputs.dart-strategy }}" ]]; then
+          ARGS+=("--dart" "${{ inputs.dart-strategy }}")
+        fi
+        if [[ -n "${{ inputs.swift-strategy }}" ]]; then
+          ARGS+=("--swift" "${{ inputs.swift-strategy }}")
+        fi
+        if [[ -n "${{ inputs.julia-strategy }}" ]]; then
+          ARGS+=("--julia" "${{ inputs.julia-strategy }}")
+        fi
+        if [[ -n "${{ inputs.crystal-strategy }}" ]]; then
+          ARGS+=("--crystal" "${{ inputs.crystal-strategy }}")
+        fi
+        if [[ -n "${{ inputs.haskell-strategy }}" ]]; then
+          ARGS+=("--haskell" "${{ inputs.haskell-strategy }}")
+        fi
+        if [[ -n "${{ inputs.ocaml-strategy }}" ]]; then
+          ARGS+=("--ocaml" "${{ inputs.ocaml-strategy }}")
+        fi
+        if [[ -n "${{ inputs.kotlin-strategy }}" ]]; then
+          ARGS+=("--kotlin" "${{ inputs.kotlin-strategy }}")
+        fi
+        if [[ -n "${{ inputs.clang-strategy }}" ]]; then
+          ARGS+=("--clang" "${{ inputs.clang-strategy }}")
+        fi
+        if [[ -n "${{ inputs.gcc-strategy }}" ]]; then
+          ARGS+=("--gcc" "${{ inputs.gcc-strategy }}")
+        fi
+        if [[ -n "${{ inputs.flutter-strategy }}" ]]; then
+          ARGS+=("--flutter" "${{ inputs.flutter-strategy }}")
         fi
 
         # Set dry-run flag

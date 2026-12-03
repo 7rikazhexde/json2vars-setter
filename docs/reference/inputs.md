@@ -29,8 +29,8 @@ Details: [Dynamic Update](../features/dynamic-update.md).
 | Input | Default | Meaning |
 |---|---|---|
 | `update-matrix` | `false` | `'true'` turns the dynamic update on |
-| `update-strategy` | (none) | One strategy for **every** language: `stable`, `latest` or `both`. When set, the per-language inputs below are ignored |
-| `<lang>-strategy` | (none) | Strategy for that language only (`stable`, `latest` or `both`); languages without one are left as they are |
+| `update-strategy` | (none) | Default strategy for **every** language: `stable`, `latest` or `both` |
+| `<lang>-strategy` | (none) | Strategy for that language only (`stable`, `latest` or `both`); overrides `update-strategy`. Without either, the language is left as it is |
 | `dry-run` | `false` | `'true'` shows what would change without writing the JSON |
 
 Per-language inputs: `python-strategy`, `nodejs-strategy`, `ruby-strategy`, `go-strategy`, `rust-strategy`, `php-strategy`, `dotnet-strategy`, `java-strategy`, `deno-strategy`, `bun-strategy`, `zig-strategy`, `elixir-strategy`, `dart-strategy`, `swift-strategy`, `julia-strategy`, `crystal-strategy`, `haskell-strategy`, `ocaml-strategy`, `kotlin-strategy`, `clang-strategy`, `gcc-strategy`, `flutter-strategy`.
@@ -79,8 +79,9 @@ Details: [OS / Version Compatibility](../features/os-compatibility.md).
 
 - Only one refresh step runs: if `update-matrix` and `use-cache` are both `'true'`,
   **`update-matrix` wins** and the cache step is skipped.
-- `update-strategy` and `<lang>-strategy` are not merged: when `update-strategy` is set,
-  every language uses it.
+- `update-strategy` sets the default for every language and `<lang>-strategy` overrides
+  it, e.g. `update-strategy: stable` + `python-strategy: both` updates Python with `both`
+  and every other language with `stable`.
 - `compat-policy` acts only while a refresh step writes the JSON; `os-resolution` acts on
   every run, with or without a refresh step.
 - Steps that fetch versions (`update-matrix`, `use-cache` without `template-only`) call

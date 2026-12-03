@@ -423,7 +423,7 @@ Examples:
     parser.add_argument(
         "--all",
         choices=["stable", "latest", "both"],
-        help="Apply the same strategy to all languages",
+        help="Default strategy for every language; a per-language flag (e.g. --python) overrides it",
     )
     parser.add_argument(
         "--compat-policy",
@@ -459,28 +459,28 @@ def main(argv: Optional[List[str]] = None) -> None:
 
     # Apply --all to all languages if specified
     if args.all:
-        args.python = args.all
-        args.nodejs = args.all
-        args.ruby = args.all
-        args.go = args.all
-        args.rust = args.all
-        args.php = args.all
-        args.dotnet = args.all
-        args.java = args.all
-        args.deno = args.all
-        args.bun = args.all
-        args.zig = args.all
-        args.elixir = args.all
-        args.dart = args.all
-        args.swift = args.all
-        args.julia = args.all
-        args.crystal = args.all
-        args.haskell = args.all
-        args.ocaml = args.all
-        args.kotlin = args.all
-        args.clang = args.all
-        args.gcc = args.all
-        args.flutter = args.all
+        args.python = args.python or args.all
+        args.nodejs = args.nodejs or args.all
+        args.ruby = args.ruby or args.all
+        args.go = args.go or args.all
+        args.rust = args.rust or args.all
+        args.php = args.php or args.all
+        args.dotnet = args.dotnet or args.all
+        args.java = args.java or args.all
+        args.deno = args.deno or args.all
+        args.bun = args.bun or args.all
+        args.zig = args.zig or args.all
+        args.elixir = args.elixir or args.all
+        args.dart = args.dart or args.all
+        args.swift = args.swift or args.all
+        args.julia = args.julia or args.all
+        args.crystal = args.crystal or args.all
+        args.haskell = args.haskell or args.all
+        args.ocaml = args.ocaml or args.all
+        args.kotlin = args.kotlin or args.all
+        args.clang = args.clang or args.all
+        args.gcc = args.gcc or args.all
+        args.flutter = args.flutter or args.all
 
     # Collect language strategies
     language_strategies: Dict[str, str] = {}

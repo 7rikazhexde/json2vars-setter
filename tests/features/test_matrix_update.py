@@ -324,6 +324,18 @@ def test_main_function(mocker: MockerFixture) -> None:
         "none",
     )
 
+    # Per-language flags override --all for that language only
+    mocker.patch(
+        "sys.argv",
+        ["matrix_update.py", "--all", "stable", "--python", "both", "--go", "latest"],
+    )
+    main()
+    strategies = mock_update.call_args[0][1]
+    assert strategies["python"] == "both"
+    assert strategies["go"] == "latest"
+    assert strategies["nodejs"] == "stable"
+    assert len(strategies) == 22
+
     # Test with individual language flags
     mocker.patch(
         "sys.argv",

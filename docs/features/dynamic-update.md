@@ -148,6 +148,20 @@ You can mix and match update strategies for different languages:
     go-strategy: 'both'
 ```
 
+`update-strategy` sets a default for **every** language, and a `<lang>-strategy`
+overrides it for that language:
+
+```yaml
+- name: Stable everywhere, but test Python with both
+  id: json2vars
+  uses: 7rikazhexde/json2vars-setter@v2.0.0
+  with:
+    json-file: .github/json2vars-setter/sample/matrix.json
+    update-matrix: 'true'
+    update-strategy: 'stable'   # every language
+    python-strategy: 'both'     # overrides update-strategy for Python
+```
+
 ### Periodic Updates with Scheduled Workflows
 
 Create a scheduled workflow to keep your matrix up-to-date automatically:
@@ -190,7 +204,7 @@ The Dynamic Matrix Updater accepts the following inputs:
 |-------|-------------|----------|---------|
 | `json-file` | Path to the JSON file | Yes | - |
 | `update-matrix` | Whether to update the matrix | No | `'false'` |
-| `update-strategy` | Default strategy for all languages | No | - |
+| `update-strategy` | Default strategy for all languages; a `<lang>-strategy` overrides it | No | - |
 | `python-strategy` | Strategy for Python versions | No | - |
 | `nodejs-strategy` | Strategy for Node.js versions | No | - |
 | `ruby-strategy` | Strategy for Ruby versions | No | - |
