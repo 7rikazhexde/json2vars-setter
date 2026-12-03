@@ -11,6 +11,9 @@ def run_command(command: list[str]) -> str:
         stderr=subprocess.STDOUT,
         text=True,
         encoding="utf-8",
+        # The child may write in the console code page (cp1252 on Windows runners);
+        # never let one undecodable byte abort the whole test run.
+        errors="replace",
     )
     output: str = ""
     if process.stdout:

@@ -103,8 +103,8 @@ and, on GitHub Actions, appended to the **job summary**:
 ```text
 ### json2vars-setter: OS / version compatibility
 
-- python 3.14.5: dropped — no build for ubuntu-latest (Ubuntu 26.04 x64)
-- ubuntu-latest → ubuntu-24.04: python 3.14.4 — no build for ubuntu-latest (Ubuntu 26.04 x64)
+- python 3.14.5: dropped - no build for ubuntu-latest (Ubuntu 26.04 x64)
+- ubuntu-latest -> ubuntu-24.04: python 3.14.4 - no build for ubuntu-latest (Ubuntu 26.04 x64)
 ```
 
 ## Where the data comes from

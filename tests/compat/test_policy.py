@@ -109,7 +109,7 @@ def test_filter_versions(index: CompatibilityIndex) -> None:
     )
     assert kept == ["3.14.6", "3.11.0", "3.13.9"]
     assert report.lines == [
-        "python 3.14.5: dropped — no build for ubuntu-latest (Ubuntu 26.04 x64)"
+        "python 3.14.5: dropped - no build for ubuntu-latest (Ubuntu 26.04 x64)"
     ]
 
 
@@ -150,9 +150,13 @@ def test_substitute_versions(index: CompatibilityIndex) -> None:
         report,
     )
     assert result == ["3.14.3", "3.11.0"]
-    assert report.lines[0].startswith("python 3.14.5 → 3.14.3: 3.14.5 has no build for")
-    assert report.lines[1].startswith("python 3.13.9: dropped — no build for")
+    assert report.lines[0].startswith(
+        "python 3.14.5 -> 3.14.3: 3.14.5 has no build for"
+    )
+    assert report.lines[1].startswith("python 3.13.9: dropped - no build for")
     assert report.lines[1].endswith("no installable 3.13.x release was found")
+    # ASCII-only so the report logs safely on Windows (cp1252) consoles
+    assert all(line.isascii() for line in report.lines)
 
 
 def test_substitute_versions_keeps_compatible_once(index: CompatibilityIndex) -> None:
@@ -187,7 +191,7 @@ def test_pin_os(index: CompatibilityIndex) -> None:
     )
     assert result == ["ubuntu-24.04", "windows-latest", "macos-latest"]
     assert report.lines == [
-        "ubuntu-latest → ubuntu-24.04: python 3.14.5 — no build for "
+        "ubuntu-latest -> ubuntu-24.04: python 3.14.5 - no build for "
         "ubuntu-latest (Ubuntu 26.04 x64)"
     ]
 

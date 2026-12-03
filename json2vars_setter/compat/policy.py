@@ -13,7 +13,8 @@ availability data says cannot be installed:
 Unknown availability (no data for the language / version, unrecognized label) never
 removes anything: those versions are kept and a warning is logged. Every dropped
 version or replaced label is reported in the log and, on GitHub Actions, in the job
-summary (``$GITHUB_STEP_SUMMARY``).
+summary (``$GITHUB_STEP_SUMMARY``). Report messages are ASCII-only so they log
+safely on Windows consoles (cp1252).
 """
 
 import logging
@@ -133,7 +134,7 @@ def filter_versions(
             break
         bad = incompatible_labels(index, language, version, os_labels)
         if bad:
-            report.add(f"{language} {version}: dropped — {_reason(index, bad)}")
+            report.add(f"{language} {version}: dropped - {_reason(index, bad)}")
             continue
         if bad is None:
             unknown.append(version)
@@ -177,12 +178,12 @@ def substitute_versions(
             )
             if chosen is None:
                 report.add(
-                    f"{language} {target}: dropped — {_reason(index, bad)}, and no "
+                    f"{language} {target}: dropped - {_reason(index, bad)}, and no "
                     f"installable {'.'.join(line)}.x release was found"
                 )
             else:
                 report.add(
-                    f"{language} {target} → {chosen}: {target} has "
+                    f"{language} {target} -> {chosen}: {target} has "
                     f"{_reason(index, bad)}"
                 )
         if chosen is not None and chosen not in result:
@@ -259,12 +260,12 @@ def pin_os(
             if pinned is not None:
                 chosen = pinned
                 report.add(
-                    f"{label} → {pinned}: {', '.join(blockers)} — "
+                    f"{label} -> {pinned}: {', '.join(blockers)} - "
                     f"{_reason(index, [label])}"
                 )
             else:
                 report.add(
-                    f"{label}: kept — {', '.join(blockers)}: "
+                    f"{label}: kept - {', '.join(blockers)}: "
                     f"{_reason(index, [label])}, and no pinned label supports them all"
                 )
         if chosen not in result:
