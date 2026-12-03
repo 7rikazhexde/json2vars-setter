@@ -13,6 +13,15 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import DefaultDict, Dict, List, Optional, Set, Tuple, cast
 
+from json2vars_setter.compat.policy import (
+    CompatPolicy,
+    CompatReport,
+    filter_versions,
+    pin_os,
+)
+from json2vars_setter.compat.query import CompatibilityIndex
+from json2vars_setter.compat.runners import load_runner_labels, resolve_runner_labels
+from json2vars_setter.version.core.platform import Platform
 from json2vars_setter.version.core.utils import (
     JsonObject,
     VersionInfo,
@@ -444,6 +453,8 @@ def generate_version_template(
     keep_existing: bool = True,
     sort_order: str = "desc",  # 'desc' or 'asc'
     output_count: int = 0,  # 各言語の出力バージョン数 (0=無制限)
+    compat_policy: str = CompatPolicy.NONE,
+    runner_labels: Optional[Dict[str, Platform]] = None,
 ) -> None:
     """
     Generate a version template JSON file from the cache
@@ -456,6 +467,10 @@ def generate_version_template(
         keep_existing: Maintain existing version information for languages not in cache
         sort_order: Version sort order - 'desc' (newest first) or 'asc' (oldest first)
         output_count: Max number of versions per language to include in output (0=unlimited)
+        compat_policy: OS x version compatibility policy (see compat/policy.py),
+            applied before ``output_count``
+        runner_labels: Runner label map for the policy (default: the map cached in
+            ``cache_data``, else the bundled static table; no network access)
     """
     # Start with default template
     template: JsonObject = {
@@ -494,6 +509,16 @@ def generate_version_template(
 
     # Determine version sort order
     reverse_sort = sort_order.lower() == "desc"
+
+    # OS x version compatibility check (no-op for the default "none" policy)
+    index: Optional[CompatibilityIndex] = None
+    report = CompatReport()
+    os_labels = [str(label) for label in cast(List[object], template["os"])]
+    if compat_policy != CompatPolicy.NONE:
+        index = CompatibilityIndex(
+            cache_data,
+            runner_labels or resolve_runner_labels(cache_data, fetch=False),
+        )
 
     # Create a temporary dictionary to store language information
     temp_versions: Dict[str, List[str]] = {}
@@ -553,6 +578,12 @@ def generate_version_template(
                 ],
             )
 
+            # Drop versions that can't be installed on every OS, before limiting
+            if index is not None and compat_policy == CompatPolicy.DROP_VERSIONS:
+                sorted_versions = filter_versions(
+                    index, language, sorted_versions, os_labels, report, output_count
+                )
+
             # Limit to output_count if specified
             if output_count > 0 and len(sorted_versions) > output_count:
                 logger.info(
@@ -569,6 +600,12 @@ def generate_version_template(
             # Only set empty list if not already in temp_versions
             temp_versions[language] = []
             logger.warning(f"No versions found for {language}")
+
+    # Replace *-latest labels some version can't be installed on
+    if index is not None and compat_policy == CompatPolicy.PIN_OS:
+        template["os"] = pin_os(index, os_labels, temp_versions, report)
+    if index is not None:
+        report.write_summary()
 
     # Add to the final template according to the order of languages
     # First, maintain the existing order
@@ -732,6 +769,17 @@ Detailed examples:
         help="Version sort order - desc: newest first (default), asc: oldest first",
     )
     parser.add_argument(
+        "--compat-policy",
+        choices=list(CompatPolicy.CHOICES),
+        default=CompatPolicy.NONE,
+        help=(
+            "OS x version compatibility check for the generated template - "
+            "none: no check (default), drop-versions: drop versions not installable "
+            "on every OS, pin-os: replace *-latest labels with a pinned label all "
+            "versions install on"
+        ),
+    )
+    parser.add_argument(
         "--verbose", "-v", action="store_true", help="Enable verbose logging"
     )
 
@@ -787,6 +835,16 @@ def main(argv: Optional[List[str]] = None) -> None:
 
     # Skip template generation in cache-only mode
     if not args.cache_only and cache_data:
+        # Compatibility policy: resolve the runner label map (refreshing the cached
+        # copy when the cache itself is being updated; template-only mode stays
+        # offline and uses the cached / bundled map).
+        runner_labels: Optional[Dict[str, Platform]] = None
+        if args.compat_policy != CompatPolicy.NONE:
+            runner_labels = (
+                resolve_runner_labels(cache_data, fetch=False)
+                if args.template_only
+                else load_runner_labels(args.cache_file, max_age_days=args.max_age)
+            )
         # Generate template file
         generate_version_template(
             cache_data,
@@ -798,6 +856,8 @@ def main(argv: Optional[List[str]] = None) -> None:
             args.keep_existing,
             args.sort,
             output_count,
+            compat_policy=args.compat_policy,
+            runner_labels=runner_labels,
         )
     elif args.cache_only:
         logger.info("Cache-only mode: Skipping template generation")

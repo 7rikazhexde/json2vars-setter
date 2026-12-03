@@ -26,6 +26,7 @@ nav = [
     { "JSON to Variables" = "features/json-to-variables.md" },
     { "Dynamic Update" = "features/dynamic-update.md" },
     { "Version Caching" = "features/version-caching.md" },
+    { "OS / Version Compatibility" = "features/os-compatibility.md" },
   ]},
   { "Usage Examples" = [
     { "Basic Examples" = "examples/basic.md" },

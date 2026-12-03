@@ -11,7 +11,20 @@ import os
 import sys
 from typing import Dict, List, Optional, cast
 
-from json2vars_setter.version.core.utils import JsonObject, VersionInfo
+from json2vars_setter.compat.policy import (
+    CompatPolicy,
+    CompatReport,
+    pin_os,
+    substitute_versions,
+)
+from json2vars_setter.compat.query import CompatibilityIndex
+from json2vars_setter.compat.runners import resolve_runner_labels
+from json2vars_setter.version.core.utils import (
+    JsonObject,
+    ReleaseInfo,
+    VersionInfo,
+    release_to_json,
+)
 from json2vars_setter.version.registry import get_version_fetcher
 
 # Set up logging
@@ -21,6 +34,10 @@ logging.basicConfig(
     handlers=[logging.StreamHandler(sys.stdout)],
 )
 logger = logging.getLogger("matrix_update")
+
+# Releases fetched per language when a compatibility policy is active, so an
+# older installable release of the same line can stand in for stable / latest.
+COMPAT_RECENT_COUNT = 20
 
 
 class VersionStrategy:
@@ -118,7 +135,10 @@ def save_json_file(file_path: str, data: JsonObject) -> None:
 
 
 def update_matrix_json(
-    json_file: str, language_strategies: Dict[str, str], dry_run: bool = False
+    json_file: str,
+    language_strategies: Dict[str, str],
+    dry_run: bool = False,
+    compat_policy: str = CompatPolicy.NONE,
 ) -> None:
     """
     Update JSON file with latest versions based on specified strategies.
@@ -127,6 +147,11 @@ def update_matrix_json(
         json_file: Path to the JSON file to update
         language_strategies: Dict mapping languages to version strategies
         dry_run: If True, don't write to file, just print what would be done
+        compat_policy: OS x version compatibility policy (see compat/policy.py).
+            ``drop-versions`` replaces a stable / latest version that is not
+            installable on every ``os`` label with the newest installable release of
+            the same major.minor line (or drops it); ``pin-os`` replaces ``*-latest``
+            labels instead.
 
     Returns:
         None
@@ -159,6 +184,17 @@ def update_matrix_json(
     # Keep track of changes
     changes: Dict[str, JsonObject] = {}
 
+    # OS x version compatibility (no-op for the default "none" policy)
+    index: Optional[CompatibilityIndex] = None
+    report = CompatReport()
+    index_languages: Dict[str, JsonObject] = {}
+    raw_os = matrix_data.get("os")
+    os_labels = [str(label) for label in raw_os] if isinstance(raw_os, list) else []
+    if compat_policy != CompatPolicy.NONE:
+        index = CompatibilityIndex(
+            {"languages": index_languages}, resolve_runner_labels({}, fetch=True)
+        )
+
     # Update each language
     for language, strategy in language_strategies.items():
         try:
@@ -166,10 +202,31 @@ def update_matrix_json(
 
             # Fetch version info
             fetcher = get_version_fetcher(language)
-            version_info = fetcher.fetch_versions()
+            if index is None:
+                version_info = fetcher.fetch_versions()
+            else:
+                version_info = fetcher.fetch_versions(recent_count=COMPAT_RECENT_COUNT)
 
             # Get versions based on strategy
             versions = get_versions_from_strategy(version_info, strategy)
+
+            if index is not None:
+                releases = list(version_info.recent_releases)
+                known = {r.version for r in releases}
+                releases += [ReleaseInfo(v) for v in versions if v not in known]
+                fetcher.annotate_platform_support(releases)
+                index_languages[language] = {
+                    "recent_releases": [release_to_json(r) for r in releases]
+                }
+                if compat_policy == CompatPolicy.DROP_VERSIONS:
+                    versions = substitute_versions(
+                        index,
+                        language,
+                        versions,
+                        [r.version for r in releases],
+                        os_labels,
+                        report,
+                    )
 
             if not versions:
                 logger.warning(f"No {strategy} versions found for {language}")
@@ -194,6 +251,20 @@ def update_matrix_json(
         except Exception as e:
             logger.error(f"Error updating {language} versions: {e}")
             logger.error("Full traceback:", exc_info=True)
+
+    # Replace *-latest labels some selected version can't be installed on
+    if index is not None:
+        if compat_policy == CompatPolicy.PIN_OS:
+            matrix_data["os"] = pin_os(
+                index,
+                os_labels,
+                {
+                    language: cast(List[str], info["versions"])
+                    for language, info in changes.items()
+                },
+                report,
+            )
+        report.write_summary()
 
     # Write updated JSON back to file
     if not dry_run:
@@ -355,6 +426,17 @@ Examples:
         help="Apply the same strategy to all languages",
     )
     parser.add_argument(
+        "--compat-policy",
+        choices=list(CompatPolicy.CHOICES),
+        default=CompatPolicy.NONE,
+        help=(
+            "OS x version compatibility check - none: no check (default), "
+            "drop-versions: swap a stable/latest version not installable on every OS "
+            "for the newest installable release of its line (or drop it), pin-os: "
+            "replace *-latest labels with a pinned label all versions install on"
+        ),
+    )
+    parser.add_argument(
         "--dry-run",
         action="store_true",
         help="Don't write to file, just print what would be done",
@@ -451,7 +533,9 @@ def main(argv: Optional[List[str]] = None) -> None:
         parser.error("At least one language strategy must be specified")
 
     # Update the JSON file
-    update_matrix_json(args.json_file, language_strategies, args.dry_run)
+    update_matrix_json(
+        args.json_file, language_strategies, args.dry_run, args.compat_policy
+    )
 
 
 if __name__ == "__main__":

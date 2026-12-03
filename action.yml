@@ -96,6 +96,18 @@ inputs:
     required: false
     default: 'false'  # Default is to actually update
 
+  # OS x version compatibility (applies to update-matrix and use-cache)
+  compat-policy:
+    description: >-
+      OS x version compatibility check when the matrix is generated or updated.
+      none: no check (default). drop-versions: drop (cache template) or swap for the
+      newest installable release of the same line (dynamic update) any version not
+      installable on every listed OS. pin-os: keep the versions and replace a
+      *-latest label with the newest pinned label they all install on
+      (e.g. ubuntu-latest -> ubuntu-24.04). Changes are listed in the job summary.
+    required: false
+    default: 'none'
+
   # Cache Version Info Options
   use-cache:
     description: 'Whether to use cached version information'
@@ -256,6 +268,8 @@ runs:
     - name: Update matrix if requested
       if: ${{ inputs.update-matrix == 'true' }}
       shell: bash
+      env:
+        COMPAT_POLICY: ${{ inputs.compat-policy }}
       run: |
         echo "Dynamically updating matrix..."
         ARGS=()
@@ -350,6 +364,9 @@ runs:
           ARGS+=("--dry-run")
         fi
 
+        # OS x version compatibility policy (passed via env, not inlined)
+        ARGS+=("--compat-policy" "${COMPAT_POLICY}")
+
         # Enable verbose logging
         ARGS+=("--verbose")
 
@@ -361,6 +378,8 @@ runs:
     - name: Update using cache version info if requested
       if: ${{ inputs.update-matrix != 'true' && inputs.use-cache == 'true' }}
       shell: bash
+      env:
+        COMPAT_POLICY: ${{ inputs.compat-policy }}
       run: |
         echo "Using cached version information..."
         ARGS=()
@@ -416,6 +435,7 @@ runs:
         fi
 
         ARGS+=("--sort" "${{ inputs.sort-order }}")
+        ARGS+=("--compat-policy" "${COMPAT_POLICY}")
 
         # Enable verbose logging
         ARGS+=("--verbose")

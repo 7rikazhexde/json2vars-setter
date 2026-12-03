@@ -57,6 +57,12 @@ This page provides a comprehensive reference for all configuration options avail
 | `keep-existing` | Maintain existing version information when generating template | ✗ | `true` | Preserves information for unspecified languages |
 | `sort-order` | Version sort order | ✗ | `desc` | Valid values: `desc` (newest first), `asc` (oldest first) |
 
+### OS / Version Compatibility
+
+| Parameter | Description | Required | Default | Notes |
+|-----------|-------------|:--------:|:-------:|-------|
+| `compat-policy` | OS × version compatibility check when the matrix is generated (`use-cache`) or updated (`update-matrix`) | ✗ | `none` | Valid values: `none`, `drop-versions`, `pin-os`. Changes are listed in the job summary. See [OS / Version Compatibility](../features/os-compatibility.md) |
+
 ## Output Variables
 
 | Variable | Description | Example |

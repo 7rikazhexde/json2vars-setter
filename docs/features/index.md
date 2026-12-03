@@ -56,6 +56,7 @@ Automatically updates your matrix configuration with the latest or stable langua
 - Select between latest versions, stable versions, or both
 - Configurable update strategies per language
 - Dry-run mode for testing before committing changes
+- OS-aware selection: only versions installable on every listed runner (`compat-policy`)
 
 [Learn more about Dynamic Updates](dynamic-update.md)
 
@@ -70,8 +71,17 @@ Manages version information cache to optimize API usage and workflow performance
 - Incremental updates to build version history
 - Template generation from cached data
 - Sort versions in ascending or descending order
+- OS-aware template generation: drop versions a runner can't install, or pin `*-latest` labels (`compat-policy`)
 
 [Learn more about Version Caching](version-caching.md)
+
+### OS / Version Compatibility (`compat/`)
+
+Checks every OS × version combination against official availability data (the
+runner-images label table, actions/python-versions, swift.org) when a matrix is
+generated or updated, so moving `*-latest` runners don't break the matrix.
+
+[Learn more about OS / Version Compatibility](os-compatibility.md)
 
 ## How These Components Work Together
 
