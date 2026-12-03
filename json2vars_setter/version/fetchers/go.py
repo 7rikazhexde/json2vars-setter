@@ -1,12 +1,65 @@
 import os
 import re
-from typing import List, Optional, Tuple, cast
+from typing import Dict, FrozenSet, List, Optional, Set, Tuple, cast
 
 import requests
 
 from json2vars_setter.version.core.base import BaseVersionFetcher
 from json2vars_setter.version.core.exceptions import ParseError
+from json2vars_setter.version.core.platform import Platform, normalize_arch
 from json2vars_setter.version.core.utils import JsonObject, ReleaseInfo, setup_logging
+
+# Every Go release and its downloads. actions/setup-go checks its own
+# actions/go-versions manifest first but falls back to go.dev, so this list is what
+# decides whether a version is installable.
+GO_DOWNLOADS_URL = "https://go.dev/dl/?mode=json&include=all"
+
+_GO_OS = {"linux": "linux", "darwin": "macos", "windows": "windows"}
+
+
+def _go_release_version(name: str) -> Optional[str]:
+    """``go1.22.3`` -> ``1.22.3``; ``go1.20`` / ``go1`` -> ``1.20.0`` / ``1.0.0``."""
+    match = re.fullmatch(r"go(\d+(?:\.\d+){0,2})", name)
+    if match is None:
+        return None
+    parts = match.group(1).split(".")
+    return ".".join(parts + ["0"] * (3 - len(parts)))
+
+
+def parse_go_downloads(data: object) -> Dict[str, FrozenSet[Platform]]:
+    """
+    Parse the go.dev download list into per-release platform support.
+
+    Only stable releases and ``archive`` downloads (what setup-go extracts) count.
+    Versions are normalized to three components (Go's ``go1.20`` is ``1.20.0``),
+    so a ``1.20`` spec covers the whole 1.20 line, as it does in setup-go.
+
+    Args:
+        data: The decoded download list
+
+    Returns:
+        Mapping of version (e.g. "1.24.4") to the platforms it has builds for
+    """
+    support: Dict[str, FrozenSet[Platform]] = {}
+    if not isinstance(data, list):
+        return support
+    for entry in data:
+        if not isinstance(entry, dict) or entry.get("stable") is not True:
+            continue
+        version = _go_release_version(str(entry.get("version", "")))
+        if version is None:
+            continue
+        platforms: Set[Platform] = set()
+        files = entry.get("files")
+        for item in files if isinstance(files, list) else []:
+            if not isinstance(item, dict) or item.get("kind") != "archive":
+                continue
+            os_name = _GO_OS.get(str(item.get("os", "")))
+            arch = normalize_arch(str(item.get("arch", "")))
+            if os_name is not None and arch is not None:
+                platforms.add(Platform(os=os_name, arch=arch))
+        support[version] = frozenset(platforms)
+    return support
 
 
 class GoVersionFetcher(BaseVersionFetcher):
@@ -15,6 +68,18 @@ class GoVersionFetcher(BaseVersionFetcher):
     def __init__(self) -> None:
         """Initialize with Go's GitHub repository information"""
         super().__init__("golang", "go")
+
+    def get_platform_support(self, version: str) -> Optional[FrozenSet[Platform]]:
+        """
+        Platforms go.dev publishes a ``version`` archive for.
+
+        Partial specs ("1.24") cover every platform some release of that line has; a
+        numeric version missing from the list has no build anywhere (empty set);
+        non-numeric specs ("stable", "1.24.x") and an unreachable list are unknown.
+        """
+        return self._lookup_support_from_url(
+            GO_DOWNLOADS_URL, parse_go_downloads, version
+        )
 
     def _is_stable_tag(self, tag: JsonObject) -> bool:
         """

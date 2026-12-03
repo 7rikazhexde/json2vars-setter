@@ -261,8 +261,13 @@ the data layer, consumed by the generation pre-check and runtime OS resolution):
   support entry means "any release of that OS". `supports()` is tri-state (`None` = unknown).
 - **`BaseVersionFetcher.get_platform_support(version)`** — optional hook, default `None`
   (unknown → never filtered). Implemented by `python.py` (actions/python-versions
-  `versions-manifest.json`) and `swift.py` (swift.org `releases.json` `platforms[]`, macOS
-  assumed via Xcode). `update_versions` calls `annotate_platform_support` and stores the
+  `versions-manifest.json`), `nodejs.py` (nodejs.org `dist/index.json` `files`), `go.py`
+  (go.dev `?mode=json&include=all`, stable `archive` files; `go1.20` → `1.20.0`) and
+  `swift.py` (swift.org `releases.json` `platforms[]`, macOS assumed via Xcode). Node/Go
+  use the **upstream** index, not actions/node-versions / go-versions: setup-node/setup-go
+  fall back to upstream downloads, and those manifests miss Linux `platform_version` and
+  some arm64 builds. New URL-based sources should use `BaseVersionFetcher._lookup_support_from_url`
+  (download + parse once per fetcher, failure → unknown). `update_versions` calls `annotate_platform_support` and stores the
   result per release as `recent_releases[].platforms` (key omitted while unknown, so old
   caches and languages without a source are unchanged). Lookup failures become unknown,
   never an error.

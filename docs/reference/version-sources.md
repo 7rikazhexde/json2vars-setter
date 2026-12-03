@@ -370,6 +370,8 @@ existed keep loading unchanged.
 | Language | Availability source | Notes |
 |---|---|---|
 | Python | [`actions/python-versions` `versions-manifest.json`](https://raw.githubusercontent.com/actions/python-versions/main/versions-manifest.json) | Exactly what `actions/setup-python` installs. Linux builds are per Ubuntu release; macOS / Windows builds are not tied to an OS release. Free-threaded / `x86` builds are ignored. A version absent from the manifest has no build anywhere. |
+| Node.js | [nodejs.org `dist/index.json`](https://nodejs.org/dist/index.json) (`files`) | `actions/setup-node` tries its own `actions/node-versions` manifest first but falls back to these downloads, so this is what decides installability (the manifest also lacks arm64 macOS builds of Node 18.0–20.8 that nodejs.org has). Linux needs the glibc `linux-<arch>` tarball (`-musl` doesn't count); any macOS / Windows package counts. Not tied to an OS release. |
+| Go | [go.dev download list](https://go.dev/dl/?mode=json&include=all) | Same fallback in `actions/setup-go`. Only `archive` files of **stable** releases count; `go1.20` is read as `1.20.0`, so a `1.20` spec covers the whole 1.20 line. Not tied to an OS release. |
 | Swift | [swift.org install API](https://www.swift.org/api/v1/install/releases.json) (`platforms[]`) | `Ubuntu X.Y` entries map to that Ubuntu release, `Windows` to any Windows release. macOS toolchains ship with Xcode, so macOS is treated as supported. |
 | Others | — | Unknown (no filtering) until a source is added. |
 

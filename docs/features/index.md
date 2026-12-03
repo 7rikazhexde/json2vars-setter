@@ -80,7 +80,7 @@ Manages version information cache to optimize API usage and workflow performance
 ### OS / Version Compatibility (`compat/`)
 
 Checks every OS × version combination against official availability data (the
-runner-images label table, actions/python-versions, swift.org) when a matrix is
+runner-images label table, actions/python-versions, nodejs.org, go.dev, swift.org) when a matrix is
 generated or updated (`compat-policy`), and resolves `*-latest` labels in the `os`
 output at run time (`os-resolution`), so moving `*-latest` runners don't break the
 matrix.
