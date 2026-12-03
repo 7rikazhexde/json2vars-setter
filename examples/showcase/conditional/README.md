@@ -24,7 +24,7 @@ parses whichever file was chosen — the rest of the workflow is event-agnostic:
       echo "json-file=examples/showcase/conditional/matrix.full.json" >> "$GITHUB_OUTPUT"
     fi
 
-- uses: 7rikazhexde/json2vars-setter@v1.9.1
+- uses: 7rikazhexde/json2vars-setter@v2.0.0
   with:
     json-file: ${{ steps.pick.outputs.json-file }}
 ```
