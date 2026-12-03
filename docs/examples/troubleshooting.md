@@ -149,7 +149,8 @@ This guide helps you diagnose and resolve common issues when using the JSON to V
        step, and the same version passes on another OS. Check the language's
        availability data, for example
        [actions/python-versions](https://raw.githubusercontent.com/actions/python-versions/main/versions-manifest.json)
-       (`platform_version` per file) or the
+       (`platform_version` per file), [nodejs.org](https://nodejs.org/dist/index.json) /
+       [go.dev](https://go.dev/dl/?mode=json&include=all) (`files` per release) or the
        [swift.org install API](https://www.swift.org/api/v1/install/releases.json)
        (`platforms` per release).
 
@@ -158,7 +159,7 @@ This guide helps you diagnose and resolve common issues when using the JSON to V
        `os` output then uses a runner every listed version installs on, with a
        warning explaining why — see
        [OS / Version Compatibility](../features/os-compatibility.md). This covers
-       languages with availability data (Python, Swift); for others, use the manual
+       languages with availability data (Python, Node.js, Go, Swift); for others, use the manual
        options below.
 
     3. **Pin the affected leg to the previous runner** at `runs-on`, keeping the label

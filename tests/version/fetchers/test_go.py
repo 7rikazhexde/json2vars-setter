@@ -339,3 +339,85 @@ def test_check_api_multi_page_full_coverage(
     assert "Total stable tags found: 2" in captured.out
     assert "- go1.22.1" in captured.out
     assert "- go1.21.0" in captured.out
+
+
+GO_DOWNLOADS = [
+    "junk",
+    {"version": "go1.25rc1", "stable": False, "files": []},
+    {"version": "weird", "stable": True, "files": []},
+    {
+        "version": "go1.24.4",
+        "stable": True,
+        "files": [
+            {"os": "linux", "arch": "amd64", "kind": "archive"},
+            {"os": "linux", "arch": "arm64", "kind": "archive"},
+            {"os": "linux", "arch": "386", "kind": "archive"},
+            {"os": "darwin", "arch": "arm64", "kind": "archive"},
+            {"os": "darwin", "arch": "amd64", "kind": "installer"},
+            {"os": "windows", "arch": "amd64", "kind": "archive"},
+            {"os": "freebsd", "arch": "amd64", "kind": "archive"},
+            {"os": "", "arch": "", "kind": "source"},
+            "junk",
+        ],
+    },
+    {
+        "version": "go1.20",
+        "stable": True,
+        "files": [{"os": "darwin", "arch": "amd64", "kind": "archive"}],
+    },
+    {"version": "go1", "stable": True, "files": "not-a-list"},
+]
+
+
+def test_parse_go_downloads() -> None:
+    """Only stable archives count; versions are padded to three components"""
+    from json2vars_setter.version.core.platform import Platform
+    from json2vars_setter.version.fetchers.go import parse_go_downloads
+
+    parsed = parse_go_downloads(GO_DOWNLOADS)
+    assert parsed == {
+        "1.24.4": frozenset(
+            {
+                Platform("linux", "x64"),
+                Platform("linux", "arm64"),
+                Platform("macos", "arm64"),
+                Platform("windows", "x64"),
+            }
+        ),
+        "1.20.0": frozenset({Platform("macos", "x64")}),
+        "1.0.0": frozenset(),
+    }
+    assert parse_go_downloads({"not": "a list"}) == {}
+
+
+def test_get_platform_support(
+    go_fetcher: GoVersionFetcher, mocker: "pytest_mock.MockerFixture"
+) -> None:
+    """The list is fetched once; a minor spec covers its whole line"""
+    from json2vars_setter.version.core.platform import Platform
+    from json2vars_setter.version.fetchers.go import GO_DOWNLOADS_URL
+
+    response = mocker.Mock()
+    response.json.return_value = GO_DOWNLOADS
+    get = mocker.patch.object(go_fetcher.session, "get", return_value=response)
+
+    assert go_fetcher.get_platform_support("1.20") == frozenset(
+        {Platform("macos", "x64")}
+    )
+    support = go_fetcher.get_platform_support("1.24.4")
+    assert support is not None and Platform("windows", "x64") in support
+    assert go_fetcher.get_platform_support("1.99.0") == frozenset()
+    assert go_fetcher.get_platform_support("stable") is None
+    get.assert_called_once_with(GO_DOWNLOADS_URL, timeout=30)
+
+
+def test_get_platform_support_unavailable(
+    go_fetcher: GoVersionFetcher, mocker: "pytest_mock.MockerFixture"
+) -> None:
+    """Undecodable JSON is unknown and not retried per version"""
+    response = mocker.Mock()
+    response.json.side_effect = ValueError("not json")
+    get = mocker.patch.object(go_fetcher.session, "get", return_value=response)
+    assert go_fetcher.get_platform_support("1.24") is None
+    assert go_fetcher.get_platform_support("1.23") is None
+    get.assert_called_once()

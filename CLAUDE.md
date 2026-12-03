@@ -156,8 +156,8 @@ absent from it won't re-fire the gate on its completion. **Adding a language →
 GitHub's hosted `macos-latest` runners periodically fail to start a job at all: it sits
 queued, acquires no runner, and GitHub itself cancels it after ~15–25 minutes with zero
 steps recorded (`conclusion: "cancelled"`, `steps: []`). This has hit unrelated workflows
-on unrelated dates (Ruby Test + the core Python matrix on PR #713; Crystal Test on PR
-#727; Dart Test and Crystal Test again a day apart) — always `macos-latest`, never
+on unrelated dates (Ruby Test + the core Python matrix on PR #713; Crystal Test on
+PR #727; Dart Test and Crystal Test again a day apart) — always `macos-latest`, never
 ubuntu/windows, always zero steps — and a plain re-run (`gh run rerun --failed`) almost
 always succeeds. It is GitHub Actions infra flakiness, not a bug in this repo.
 
@@ -172,8 +172,8 @@ not even "Checkout" running means nothing about the PR's own code could be the c
 the check no longer requires a `macos` label, though that's overwhelmingly where it still
 happens) — up to **5 retries (6 attempts total)**, each waiting
 `RETRY_DELAY_SECONDS * run_attempt` first (3/6/9/12/15 min) so back-to-back attempts don't
-hit the same momentarily-starved runner pool — a single flat-rate retry wasn't enough on PR
-#735 (2026-11-30/12-01: attempts 1 and 2 both timed out, and a manual attempt 3 sat queued
+hit the same momentarily-starved runner pool — a single flat-rate retry wasn't enough on
+PR #735 (2026-11-30/12-01: attempts 1 and 2 both timed out, and a manual attempt 3 sat queued
 with no runner acquired). A run that still fails the same way after 5 retries is left alone
 for a human instead of retried forever. A genuine test failure (any job with an actual
 failed step) is never touched.
@@ -261,8 +261,13 @@ the data layer, consumed by the generation pre-check and runtime OS resolution):
   support entry means "any release of that OS". `supports()` is tri-state (`None` = unknown).
 - **`BaseVersionFetcher.get_platform_support(version)`** — optional hook, default `None`
   (unknown → never filtered). Implemented by `python.py` (actions/python-versions
-  `versions-manifest.json`) and `swift.py` (swift.org `releases.json` `platforms[]`, macOS
-  assumed via Xcode). `update_versions` calls `annotate_platform_support` and stores the
+  `versions-manifest.json`), `nodejs.py` (nodejs.org `dist/index.json` `files`), `go.py`
+  (go.dev `?mode=json&include=all`, stable `archive` files; `go1.20` → `1.20.0`) and
+  `swift.py` (swift.org `releases.json` `platforms[]`, macOS assumed via Xcode). Node/Go
+  use the **upstream** index, not actions/node-versions / go-versions: setup-node/setup-go
+  fall back to upstream downloads, and those manifests miss Linux `platform_version` and
+  some arm64 builds. New URL-based sources should use `BaseVersionFetcher._lookup_support_from_url`
+  (download + parse once per fetcher, failure → unknown). `update_versions` calls `annotate_platform_support` and stores the
   result per release as `recent_releases[].platforms` (key omitted while unknown, so old
   caches and languages without a source are unchanged). Lookup failures become unknown,
   never an error.

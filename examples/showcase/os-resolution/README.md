@@ -34,7 +34,8 @@ repository. [`matrix.json`](matrix.json) here reproduces that on purpose:
 ```
 
 The action checks every version against the runner each `*-latest` label points to
-(actions/python-versions for Python, swift.org for Swift) and resolves only the
+(actions/python-versions for Python, nodejs.org for Node.js, go.dev for Go,
+swift.org for Swift) and resolves only the
 `os` **output**:
 
 | Mode | `os` output | Why |

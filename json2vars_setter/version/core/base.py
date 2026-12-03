@@ -1,12 +1,16 @@
 import logging
 import os
 from abc import ABC, abstractmethod
-from typing import FrozenSet, List, Optional, Tuple
+from typing import Callable, Dict, FrozenSet, List, Optional, Tuple
 
 import requests
 
 from json2vars_setter.version.core.exceptions import GitHubAPIError, ParseError
-from json2vars_setter.version.core.platform import Platform, platforms_to_json
+from json2vars_setter.version.core.platform import (
+    Platform,
+    lookup_support,
+    platforms_to_json,
+)
 from json2vars_setter.version.core.utils import (
     JsonObject,
     ReleaseInfo,
@@ -30,6 +34,9 @@ class BaseVersionFetcher(ABC):
         self.github_repo = github_repo
         self.github_api_base = "https://api.github.com"
         self.logger = logging.getLogger(self.__class__.__name__)
+        # Per-release platform support tables loaded by _lookup_support_from_url,
+        # keyed by URL; None marks a failed load (not retried per version).
+        self._support_tables: Dict[str, Optional[Dict[str, FrozenSet[Platform]]]] = {}
 
         # Initialize session with common headers
         self.session = requests.Session()
@@ -194,6 +201,39 @@ class BaseVersionFetcher(ABC):
             Supported platforms (empty = installable nowhere), or None if unknown
         """
         return None
+
+    def _lookup_support_from_url(
+        self,
+        url: str,
+        parser: Callable[[object], Dict[str, FrozenSet[Platform]]],
+        version: str,
+    ) -> Optional[FrozenSet[Platform]]:
+        """
+        Look ``version`` up in a per-release support table published as JSON.
+
+        The table is downloaded and parsed once per fetcher; an unreachable or
+        undecodable source is logged once and makes every lookup unknown (None).
+
+        Args:
+            url: JSON document listing releases and their downloadable builds
+            parser: Turns the decoded document into ``{version: platforms}``
+            version: Version spec to look up (see ``lookup_support``)
+
+        Returns:
+            Supported platforms, or None if unknown
+        """
+        if url not in self._support_tables:
+            try:
+                response = self.session.get(url, timeout=30)
+                response.raise_for_status()
+                self._support_tables[url] = parser(response.json())
+            except (requests.exceptions.RequestException, ValueError) as error:
+                self.logger.warning("Could not load %s: %s", url, error)
+                self._support_tables[url] = None
+        table = self._support_tables[url]
+        if table is None:
+            return None
+        return lookup_support(table, version)
 
     def annotate_platform_support(self, releases: List[ReleaseInfo]) -> None:
         """

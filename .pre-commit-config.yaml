@@ -79,6 +79,9 @@ repos:
     rev: v0.50.1
     hooks:
       - id: markdownlint
+        # nodeenv picks the newest nodejs.org release by default and cannot parse
+        # pre-release versions (27.0.0-alpha broke the env install); pin to LTS.
+        language_version: lts
         args: ["--config", ".markdownlint.jsonc", "README.md"]
 
   - repo: https://github.com/charliermarsh/ruff-pre-commit
