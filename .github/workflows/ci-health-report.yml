@@ -1,0 +1,133 @@
+name: CI Health Report
+
+# Weekly roll-up of drift failures that no PR would surface.
+#
+# Every per-language `*_test.yml` and every `sample_*.yml` also runs on a weekly
+# schedule on `main` (see "Scheduled drift detection" in CLAUDE.md), so a breaking
+# change outside this repo — `ubuntu-latest` moving to a new Ubuntu release, a
+# setup-action dropping a version, an upstream toolchain change — shows up within a
+# week even for a language nobody has touched. This workflow collects the latest
+# `main` result of each of those workflows plus the latest Dependabot update jobs and
+# keeps ONE tracking issue in sync:
+#   - any failure  -> create / update the issue with a per-workflow table
+#   - all green    -> comment and close the issue
+# so a red badge never sits unnoticed, and nobody has to poll the Actions tab.
+
+on:
+  schedule:
+    # Thursday, after the Wednesday per-language runs (00:41-21:41 UTC) have finished
+    # and the Monday sample runs are still the latest sample results.
+    - cron: '0 6 * * 4'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      issues: write
+    steps:
+      - name: Collect failures and sync tracking issue
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9
+        with:
+          script: |
+            const { owner, repo } = context.repo;
+            const TITLE = 'CI health: scheduled workflow failures need attention';
+            const TRACKED = /\/(?:[a-z0-9]+_test|sample_(?!reusable_lib)[a-z0-9_]+)\.yml$/;
+            const BAD = new Set(['failure', 'timed_out', 'startup_failure', 'cancelled']);
+
+            const rows = [];
+
+            // 1) Latest completed run on main of every tracked workflow.
+            const workflows = await github.paginate(
+              github.rest.actions.listRepoWorkflows, { owner, repo, per_page: 100 });
+            for (const wf of workflows) {
+              if (wf.state !== 'active' || !TRACKED.test(wf.path)) continue;
+              const { data } = await github.rest.actions.listWorkflowRuns({
+                owner, repo, workflow_id: wf.id, branch: 'main',
+                status: 'completed', per_page: 10,
+              });
+              const run = data.workflow_runs.find(r =>
+                ['schedule', 'workflow_dispatch', 'push'].includes(r.event));
+              if (!run || !BAD.has(run.conclusion)) continue;
+
+              const jobs = await github.paginate(
+                github.rest.actions.listJobsForWorkflowRunAttempt,
+                { owner, repo, run_id: run.id, attempt_number: run.run_attempt, per_page: 100 });
+              const failed = jobs.filter(j => BAD.has(j.conclusion));
+              // Zero steps recorded = the runner never started (GitHub infra), not our code.
+              const infraOnly = failed.length > 0 && failed.every(j => (j.steps || []).length === 0);
+              rows.push({
+                name: wf.name,
+                url: run.html_url,
+                date: run.created_at.slice(0, 10),
+                kind: infraOnly ? 'runner never started (infra)' : 'test / setup failure',
+                jobs: failed.map(j => j.name).slice(0, 6).join(', ') || '-',
+              });
+            }
+
+            // 2) Dependabot update jobs: latest run per update target, last 8 days.
+            const since = new Date(Date.now() - 8 * 864e5).toISOString().slice(0, 10);
+            const dyn = await github.paginate(github.rest.actions.listWorkflowRunsForRepo, {
+              owner, repo, event: 'dynamic', created: `>=${since}`, per_page: 100,
+            });
+            const latest = new Map();
+            for (const r of dyn) {
+              if (!/dependabot/i.test(r.path || '') && !/Update #\d+/.test(r.display_title || '')) continue;
+              const key = (r.display_title || r.name).replace(/\s*-\s*Update #\d+$/, '');
+              const prev = latest.get(key);
+              if (!prev || r.created_at > prev.created_at) latest.set(key, r);
+            }
+            for (const [key, r] of latest) {
+              if (r.status === 'completed' && BAD.has(r.conclusion)) {
+                rows.push({
+                  name: `Dependabot: ${key}`, url: r.html_url,
+                  date: r.created_at.slice(0, 10),
+                  kind: 'dependency update cannot be applied', jobs: '-',
+                });
+              }
+            }
+
+            // 3) Sync the single tracking issue.
+            const open = await github.paginate(github.rest.issues.listForRepo,
+              { owner, repo, state: 'open', per_page: 100 });
+            const issue = open.find(i => !i.pull_request && i.title === TITLE);
+
+            if (rows.length === 0) {
+              core.info('All tracked workflows are green.');
+              if (issue) {
+                await github.rest.issues.createComment({ owner, repo, issue_number: issue.number,
+                  body: `All tracked workflows are green as of ${new Date().toISOString().slice(0, 10)}. Closing.` });
+                await github.rest.issues.update({ owner, repo, issue_number: issue.number, state: 'closed' });
+              }
+              return;
+            }
+
+            const table = rows.map(r =>
+              `| [${r.name}](${r.url}) | ${r.date} | ${r.kind} | ${r.jobs} |`).join('\n');
+            const body = [
+              'Weekly CI health report (generated by `.github/workflows/ci-health-report.yml`).',
+              '',
+              'These failures were found on `main` by the scheduled runs, so they are caused by',
+              'something outside this repo changing (runner image, setup action, upstream',
+              'toolchain, dependency), not by a PR. Fix them, then re-run the workflow (or wait',
+              'for the next weekly report) and this issue closes itself.',
+              '',
+              '| Workflow | Run date | Kind | Failed jobs |',
+              '|---|---|---|---|',
+              table,
+              '',
+              `_Last updated: ${new Date().toISOString()}_`,
+            ].join('\n');
+
+            if (issue) {
+              await github.rest.issues.update({ owner, repo, issue_number: issue.number, body });
+              core.info(`Updated #${issue.number}`);
+            } else {
+              const { data } = await github.rest.issues.create({ owner, repo, title: TITLE, body });
+              core.info(`Created #${data.number}`);
+            }
+            core.warning(`${rows.length} failing workflow(s); see the tracking issue.`);

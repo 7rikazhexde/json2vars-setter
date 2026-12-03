@@ -51,6 +51,39 @@ release yet.
 
 ---
 
+## Swift — Linux runner pinned to `ubuntu-24.04`
+
+| Field | Detail |
+|---|---|
+| **Affected runner** | `ubuntu-latest` (= Ubuntu 26.04 as of 2026-11) |
+| **Affected setup action** | `swift-actions/setup-swift@v2.4.0` |
+| **Workaround** | `swift_test.yml` maps `ubuntu-latest` → `ubuntu-24.04` at the `runs-on` level |
+| **Introduced** | PR #738 (2026-12) |
+
+### Root cause
+
+`setup-swift@v2.4.0` fails immediately with:
+
+```text
+Error: Version "26.04" of Ubuntu is not supported
+```
+
+This is not only an action limitation: swift.org itself publishes **no Ubuntu 26.04
+toolchain** for any release yet (6.2, 6.2.1 … 6.3.3 all list Ubuntu 22.04 / 24.04
+only, per `https://www.swift.org/api/v1/install/releases.json`), so switching to
+another installer (e.g. setup-swift v3 / Swiftly) would not help on 26.04 either.
+Found by the weekly drift-detection runs (see CLAUDE.md).
+
+### How to restore
+
+1. Confirm swift.org lists an `Ubuntu 26.04` platform for the matrix versions
+   (query the API above), **and** that the setup action in use accepts 26.04.
+2. In `.github/workflows/swift_test.yml`, change `run_tests.runs-on` back to
+   `${{ matrix.os }}` and remove the WORKAROUND comment.
+3. Open a PR; CI should pass on `ubuntu-latest`.
+
+---
+
 ## Zig — macOS runner pinned to `macos-15`
 
 | Field | Detail |

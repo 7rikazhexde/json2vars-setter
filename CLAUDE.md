@@ -183,6 +183,39 @@ the same run as the other workflow). **Adding a language → add its `"<Lang> Te
 this trigger list too**, alongside `merge_gate.yml`'s (see the
 Adding-a-New-Language checklist).
 
+### Scheduled drift detection (weekly runs + CI health issue)
+
+The per-language `*_test.yml` workflows are paths-filtered, so a language nobody touches
+can sit **silently broken for months** by a change *outside* this repo. Real example:
+`ubuntu-latest` moved to Ubuntu 26.04, and actions/python-versions only ships 26.04 builds
+from Python 3.14.6 on, so `sample_version_cache.yml`'s 3.14.4/3.14.5 legs failed every week
+from 2026-11-09 until noticed (fixed by pinning that job to `ubuntu-24.04`). Similarly a
+Dependabot security update for `minimatch` in `examples/nodejs` failed for days because the
+`overrides` floor kept the vulnerable version.
+
+Rather than predicting each such break per language (each `setup-*` action has its own
+availability source, and several — setup-go, setup-node — fall back to upstream downloads
+anyway, so a per-language availability checker would be 22 bespoke scripts to maintain),
+the **real install on the real runner is the check**:
+
+- Every `*_test.yml` also has `schedule` (weekly, Wednesday, **one language per UTC hour**:
+  `41 <N> * * 3`, N = alphabetical index 0–21) + `workflow_dispatch`. Samples already run
+  weekly on Monday. A new language takes the next free hour (22, 23, then another weekday).
+- `.github/workflows/ci-health-report.yml` (Thursday 06:00 UTC + `workflow_dispatch`)
+  collects the latest `main` result of every `*_test.yml` / `sample_*.yml` and the latest
+  Dependabot update job per target, and keeps **one** tracking issue titled
+  "CI health: scheduled workflow failures need attention" in sync (created/updated on any
+  failure, commented + closed when all green). Zero-step failures are labeled
+  "runner never started (infra)" so they aren't mistaken for real breakage.
+
+The schedule runs are on `main`, so they don't affect the Merge Gate (it only aggregates
+`pull_request` runs) and they refresh the badges with `main`'s real status. Runner-timeout
+retries (`retry-macos-runner-timeouts.yml`) cover them too.
+
+When the issue appears: fix the cause (pin the job's runner, drop/replace a version in the
+matrix JSON, bump an `overrides` floor, …), then re-run the failed workflow via
+`workflow_dispatch` — the next report closes the issue.
+
 ## Architecture
 
 ### Three Feature Modules (`json2vars_setter/features/`)
@@ -267,7 +300,10 @@ or the addition is incomplete:
    path-based and needs no edit, only the trigger list does; see the Merge Gate section
    above) **and `.github/workflows/retry-macos-runner-timeouts.yml`** (same list, so the
    new language's macOS leg gets auto-retried on a runner timeout too; see the
-   Retrying macOS runner timeouts section below).
+   Retrying macOS runner timeouts section below). **Also give it the weekly
+   `schedule` (next free staggered hour) + `workflow_dispatch` triggers** like every other
+   `*_test.yml` (see the Scheduled drift detection section above) — the CI health report
+   picks it up automatically by path.
 8. **Status badges** — add a row to the language table in `README.md` **and** the
    matching badge in `docs/index.md`, pointing at the new gist
    (`gist.githubusercontent.com/7rikazhexde/<GIST_ID>/raw/<lang>-test-badge.json`) and
