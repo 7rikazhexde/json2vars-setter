@@ -32,7 +32,7 @@ flowchart TD
         P --> R["os-resolution<br/>fallback / pin"]:::check
     end
     R -->|"os output only"| O["Matrix jobs<br/>runs-on: matrix.os"]:::output
-    D[("Availability data<br/>python-versions manifest,<br/>swift.org, runner-images")]:::api -.-> G2
+    D[("Availability data<br/>python-versions, nodejs.org,<br/>go.dev, swift.org, runner-images")]:::api -.-> G2
     D -.-> R
 
     classDef start fill:#9c27b033,stroke:#9c27b0,stroke-width:2px
@@ -189,13 +189,15 @@ and, on GitHub Actions, appended to the **job summary** (`os-resolution` also em
 |---|---|
 | What each runner label runs (incl. where `*-latest` points) | The label table in the [actions/runner-images README](https://github.com/actions/runner-images#available-images), cached with a TTL in the version cache (`metadata.runner_labels`); a bundled table is used if it can't be fetched |
 | Python availability | [`actions/python-versions` `versions-manifest.json`](https://raw.githubusercontent.com/actions/python-versions/main/versions-manifest.json) — exactly what `actions/setup-python` installs |
+| Node.js availability | [nodejs.org `dist/index.json`](https://nodejs.org/dist/index.json) (`files` per release) — `actions/setup-node` falls back to these downloads |
+| Go availability | [go.dev download list](https://go.dev/dl/?mode=json&include=all) (`archive` files per stable release) — `actions/setup-go` falls back to these downloads |
 | Swift availability | [swift.org install API](https://www.swift.org/api/v1/install/releases.json) (`platforms[]`); macOS toolchains ship with Xcode, so macOS counts as supported |
 
 Details: [Version Sources — Platform availability sources](../reference/version-sources.md#platform-availability-sources).
 
 !!! note "Unknown availability is never filtered"
-    Languages without an availability source yet (everything except Python and Swift
-    today), versions with no recorded platform data, and self-hosted / unknown runner
+    Languages without an availability source yet (everything except Python, Node.js,
+    Go and Swift today), versions with no recorded platform data, and self-hosted / unknown runner
     labels are treated as **unknown**: they are kept as-is and a warning is logged. A
     policy can only remove combinations that are *known* to fail.
 
