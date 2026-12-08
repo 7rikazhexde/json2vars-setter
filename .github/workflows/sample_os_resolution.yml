@@ -41,6 +41,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       # The JSON as written (os-resolution defaults to none) - for comparison.
       - name: Parse as-is (no resolution)
@@ -92,6 +94,10 @@ jobs:
       fail-fast: false
       matrix:
         os: ${{ fromJson(needs.set_variables.outputs.os) }}
+        # macOS is skipped on pull requests: GitHub-hosted macOS runners are often not
+        # assigned at all here, which blocked every PR. Weekly/manual runs still cover
+        # macOS. See "macOS is not run on pull requests" in CLAUDE.md.
+        exclude: ${{ github.event_name == 'pull_request' && fromJSON('[{"os":"macos-latest"}]') || fromJSON('[]') }}
         python-version: ${{ fromJson(needs.set_variables.outputs.versions_python) }}
     steps:
       - name: Set up Python ${{ matrix.python-version }}
@@ -101,9 +107,11 @@ jobs:
 
       - name: Show it works
         shell: bash
+        env:
+          MATRIX_OS: ${{ matrix.os }}
         run: |
           python -c "import platform, sys; print(sys.version, '|', platform.platform())"
-          echo "runner label: ${{ matrix.os }}"
+          echo "runner label: ${MATRIX_OS}"
 
   update_badge:
     needs: test

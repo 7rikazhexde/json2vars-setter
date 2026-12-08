@@ -10,12 +10,10 @@ on:
       - 'zensical.toml'
   workflow_dispatch:
 
-# Least-privilege token. The Actions-native Pages deployment needs pages:write
-# and id-token:write; the build only needs to read the repository.
+# Least-privilege token: the build only reads the repository; pages:write and
+# id-token:write are granted to the deploy job alone.
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 # Allow only one concurrent Pages deployment; let an in-progress run finish.
 concurrency:
@@ -28,6 +26,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           fetch-depth: 0
       - name: Set variables from JSON
         id: json2vars
@@ -68,6 +67,9 @@ jobs:
   deploy:
     needs: build
     runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}

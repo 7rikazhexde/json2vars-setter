@@ -34,6 +34,7 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           fetch-depth: 0
 
       - name: Set variables from JSON
@@ -62,12 +63,17 @@ jobs:
       fail-fast: false
       matrix:
         os: ${{ fromJson(needs.set_variables.outputs.os) }}
+        # macOS is skipped on pull requests: GitHub-hosted macOS runners are often not
+        # assigned at all here, which blocked every PR. Weekly/manual runs still cover
+        # macOS. See "macOS is not run on pull requests" in CLAUDE.md.
+        exclude: ${{ github.event_name == 'pull_request' && fromJSON('[{"os":"macos-latest"}]') || fromJSON('[]') }}
         php-version: ${{ fromJson(needs.set_variables.outputs.versions_php) }}
     runs-on: ${{ matrix.os }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           fetch-depth: 0
 
       - name: Set up PHP

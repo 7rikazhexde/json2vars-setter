@@ -55,7 +55,7 @@ jobs:
         with:
           # Use the PAT so the branch we push opens a PR whose CI actually runs
           # (a GITHUB_TOKEN push does not trigger downstream workflows).
-          token: ${{ secrets.PAT_FOR_PUSHES }}
+          token: ${{ secrets.PAT_FOR_PUSHES }}  # zizmor: ignore[artipacked] -- this job pushes a branch with these credentials
 
       - name: Set up PHP
         if: steps.check.outputs.configured == 'true'

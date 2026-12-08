@@ -11,9 +11,13 @@ on:
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
 
+# Least privilege by default; jobs that need more declare their own block.
+permissions:
+  contents: read
+
 jobs:
   set_variables:
-    if: github.actor != 'dependabot[bot]' && !startsWith(github.event.pull_request.title, 'Bump version')
+    if: github.event.pull_request.user.login != 'dependabot[bot]' && !startsWith(github.event.pull_request.title, 'Bump version')
     runs-on: ubuntu-latest
     outputs:
       os: ${{ steps.json2vars.outputs.os }}
@@ -23,6 +27,7 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           fetch-depth: 0
 
       - name: Set variables from JSON
@@ -79,6 +84,10 @@ jobs:
     strategy:
       matrix:
         os: ${{ fromJson(needs.set_variables.outputs.os) }}
+        # macOS is skipped on pull requests: GitHub-hosted macOS runners are often not
+        # assigned at all here, which blocked every PR. Weekly/manual runs still cover
+        # macOS. See "macOS is not run on pull requests" in CLAUDE.md.
+        exclude: ${{ github.event_name == 'pull_request' && fromJSON('[{"os":"macos-latest"}]') || fromJSON('[]') }}
         python-version: ${{ fromJson(needs.set_variables.outputs.versions_python) }}
     runs-on: ${{ matrix.os }}
     permissions:
@@ -88,6 +97,7 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           fetch-depth: 0
 
       - name: Set up Python
@@ -196,14 +206,19 @@ jobs:
           github-token: ${{ secrets.GITHUB_TOKEN }}
       - name: Check test results
         if: steps.pytest.outcome == 'failure'
+        env:
+          MATRIX_OS: ${{ matrix.os }}
+          MATRIX_PYTHON: ${{ matrix.python-version }}
         run: |
           echo "Tests failed. This will be reported in the workflow summary."
-          echo "::warning::Tests failed on ${{ matrix.os }} with Python ${{ matrix.python-version }}"
+          echo "::warning::Tests failed on ${MATRIX_OS} with Python ${MATRIX_PYTHON}"
       - name: Write job summary
         id: check_status
         shell: bash
+        env:
+          SUMMARY_REPORT: ${{ steps.coverageComment.outputs.summaryReport }}
         run: |
-          echo -e ${{ steps.coverageComment.outputs.summaryReport }} >> "$GITHUB_STEP_SUMMARY"
+          echo -e "${SUMMARY_REPORT}" >> "$GITHUB_STEP_SUMMARY"
 
   check_all_tests:
     needs: [set_variables, run_tests]
@@ -220,21 +235,25 @@ jobs:
     needs: [set_variables, run_tests, check_all_tests]
     #runs-on: ubuntu-latest
     runs-on: ${{ fromJson(needs.set_variables.outputs.os)[0] }}
-    if: github.actor != 'dependabot[bot]' && !startsWith(github.event.pull_request.title, 'Bump version')
+    if: github.event.pull_request.user.login != 'dependabot[bot]' && !startsWith(github.event.pull_request.title, 'Bump version')
     steps:
       - name: Send Discord Notification
         env:
           DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
           PR_TITLE: ${{ github.event.pull_request.title }}
           WORKFLOW_ACTOR: ${{ github.actor }}
+          WORKFLOW_NAME: ${{ github.workflow }}
+          WORKFLOW_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          STATUS: ${{ contains(needs.run_tests.result, 'failure') && 'FAILED ❌' || 'SUCCESS ✅' }}
+          COLOR: ${{ contains(needs.run_tests.result, 'failure') && '16711680' || '65280' }}
         run: |
-          workflow_url="${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
-          status="${{ contains(needs.run_tests.result, 'failure') && 'FAILED ❌' || 'SUCCESS ✅' }}"
+          workflow_url="${WORKFLOW_URL}"
+          status="${STATUS}"
 
           message="## PR Check Completed
 
           ### Workflow Information
-          • **Name:** ${{ github.workflow }}
+          • **Name:** ${WORKFLOW_NAME}
           • **Status:** ${status}
           • **Run:** [View Details]($workflow_url)
           • **PR Title:** ${PR_TITLE}
@@ -242,9 +261,9 @@ jobs:
 
           timestamp="$(date -u +"%Y-%m-%dT%H:%M:%SZ")"
           json_payload=$(jq -n \
-            --arg title "${{ github.workflow }} - PR Check Status" \
+            --arg title "${WORKFLOW_NAME} - PR Check Status" \
             --arg description "$message" \
-            --argjson color "${{ contains(needs.run_tests.result, 'failure') && '16711680' || '65280' }}" \
+            --argjson color "${COLOR}" \
             --arg timestamp "$timestamp" \
             '{
               "embeds": [
