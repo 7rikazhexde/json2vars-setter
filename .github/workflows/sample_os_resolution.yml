@@ -41,6 +41,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       # The JSON as written (os-resolution defaults to none) - for comparison.
       - name: Parse as-is (no resolution)
@@ -101,9 +103,11 @@ jobs:
 
       - name: Show it works
         shell: bash
+        env:
+          MATRIX_OS: ${{ matrix.os }}
         run: |
           python -c "import platform, sys; print(sys.version, '|', platform.platform())"
-          echo "runner label: ${{ matrix.os }}"
+          echo "runner label: ${MATRIX_OS}"
 
   update_badge:
     needs: test

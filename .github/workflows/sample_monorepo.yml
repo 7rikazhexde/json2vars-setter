@@ -37,6 +37,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Set variables from the backend JSON
         id: json2vars
         uses: 7rikazhexde/json2vars-setter@v2.2.0
@@ -68,6 +70,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Set variables from the frontend JSON
         id: json2vars
         uses: 7rikazhexde/json2vars-setter@v2.2.0

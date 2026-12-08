@@ -34,6 +34,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       # On pull_request -> light (1 OS x 1 Python); otherwise -> full (3 OS x 3 Python).
       - name: Pick the matrix profile for this event
@@ -68,9 +70,13 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
       - name: Show which profile produced this leg
+        env:
+          PROFILE: ${{ needs.set_variables.outputs.profile }}
+          MATRIX_OS: ${{ matrix.os }}
+          MATRIX_PYTHON: ${{ matrix.python-version }}
         run: |
-          echo "Profile: ${{ needs.set_variables.outputs.profile }}"
-          echo "Leg: ${{ matrix.os }} / Python ${{ matrix.python-version }}"
+          echo "Profile: ${PROFILE}"
+          echo "Leg: ${MATRIX_OS} / Python ${MATRIX_PYTHON}"
           python --version
 
   update_badge:
