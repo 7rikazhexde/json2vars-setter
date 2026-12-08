@@ -11,6 +11,7 @@ import os
 import sys
 from typing import Dict, List, Optional, cast
 
+from json2vars_setter import jsonc
 from json2vars_setter.compat.policy import (
     CompatPolicy,
     CompatReport,
@@ -97,8 +98,9 @@ def load_json_file(file_path: str) -> JsonObject:
         SystemExit: If file cannot be loaded
     """
     try:
-        with open(file_path, "r") as f:
-            data: JsonObject = json.load(f)
+        with open(file_path, "r", encoding="utf-8") as f:
+            # JSONC: comments and trailing commas are accepted
+            data = cast(JsonObject, jsonc.loads(f.read()))
             return data
     except (FileNotFoundError, json.JSONDecodeError) as e:
         logger.error(f"Error loading JSON file: {e}")
@@ -117,15 +119,20 @@ def save_json_file(file_path: str, data: JsonObject) -> None:
         SystemExit: If file cannot be saved
     """
     try:
-        # Convert to JSON with indentation
-        json_content = json.dumps(data, indent=4)
-
-        # Ensure the content ends with exactly one newline
-        if not json_content.endswith("\n"):
-            json_content += "\n"
+        # Keep JSONC comments: only the changed values are rewritten
+        original: Optional[str] = None
+        if os.path.exists(file_path):
+            with open(file_path, "r", encoding="utf-8") as f:
+                original = f.read()
+        json_content, dropped = jsonc.render(data, original)
+        if dropped:
+            logger.warning(
+                f"{file_path}: comments could not be kept for this change "
+                "(a key was removed); the file was rewritten as plain JSON"
+            )
 
         # Write to file
-        with open(file_path, "w") as f:
+        with open(file_path, "w", encoding="utf-8") as f:
             f.write(json_content)
 
         logger.info(f"Successfully saved to {file_path}")

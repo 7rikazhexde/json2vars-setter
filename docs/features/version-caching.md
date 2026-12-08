@@ -266,6 +266,7 @@ sequenceDiagram
 - **Use `output-count`** to limit the number of versions in your matrix while maintaining a larger history in cache
 - **Set up a scheduled job** for cache maintenance and a separate job for template generation
 - **Never use `use-cache: 'true'` and `update-matrix: 'true'` together** as they are mutually exclusive approaches
+- **Comment your template freely**: a JSONC template (`//`, `/* */`, trailing commas) keeps its comments when it is regenerated, and top-level keys the template doesn't manage are kept too — see [Comments in the Matrix File](json-to-variables.md#comments-in-the-matrix-file-jsonc)
 
 ## GitHub API Authentication
 

@@ -534,3 +534,24 @@ def test_main_summary_flag(
     monkeypatch.setenv("GITHUB_OUTPUT", str(tmp_path / "GITHUB_OUTPUT"))
     main([MATRIX_JSON_PATH, *(["--summary"] if flag else [])])
     assert summary.exists() is expected
+
+
+def test_main_accepts_jsonc(
+    monkeypatch: MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Comments and trailing commas in the matrix file are accepted (JSONC)."""
+    output_file = tmp_path / "GITHUB_OUTPUT"
+    monkeypatch.setenv("GITHUB_OUTPUT", str(output_file))
+    matrix = tmp_path / "matrix.jsonc"
+    matrix.write_text(
+        '{\n  // runners\n  "os": ["ubuntu-latest"],\n'
+        '  "versions": {"python": ["3.13", 3.10,], /* why */},\n}\n',
+        encoding="utf-8",
+    )
+
+    main([str(matrix)])
+
+    written = output_file.read_text(encoding="utf-8")
+    assert 'OS=["ubuntu-latest"]' in written
+    # the unquoted-number warning still works on JSONC
+    assert "versions.python: 3.10 is a number" in capsys.readouterr().out

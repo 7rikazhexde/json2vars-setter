@@ -100,6 +100,14 @@ This helps you verify your configuration and see what changes would be made befo
 
 The updater automatically creates a backup of your original matrix file before making changes, providing an easy fallback if needed.
 
+### Comments Are Kept (JSONC)
+
+A matrix file with `//` / `/* */` comments or trailing commas (JSONC, e.g. `matrix.jsonc`)
+is updated **in place**: only the version lists that changed are rewritten and new
+languages are inserted, so your comments stay. See
+[Comments in the Matrix File](json-to-variables.md#comments-in-the-matrix-file-jsonc)
+for the two limits.
+
 ## Usage Examples
 
 ### Basic Example
