@@ -155,6 +155,18 @@ jobs:
               core.info(`Re-ran failed jobs for run ${run.id} (attempt ${run.run_attempt} -> ${run.run_attempt + 1}).`);
             }
 
+            // A transient GitHub API error (e.g. a 500 listing the jobs of a run
+            // that was created a second ago) must not fail the watchdog: log it
+            // and let the next scan try again.
+            async function safely(label, fn) {
+              try {
+                return await fn();
+              } catch (error) {
+                core.warning(`${label}: ${error.status ?? ""} ${error.message}`.trim());
+                return undefined;
+              }
+            }
+
             if (!headSha) {
               // schedule / workflow_dispatch: one pass over every active run
               const seen = new Set();
@@ -165,7 +177,7 @@ jobs:
                 for (const run of runs) {
                   if (seen.has(run.id) || run.id === context.runId) continue;
                   seen.add(run.id);
-                  await retryIfStuck(run);
+                  await safely(`Run ${run.id}`, () => retryIfStuck(run));
                 }
               }
               return;
@@ -175,15 +187,21 @@ jobs:
             core.info(`Watching runs of ${headSha} for up to ${process.env.WATCH_MINUTES} minutes.`);
             const deadline = Date.now() + Number(process.env.WATCH_MINUTES) * 60 * 1000;
             while (Date.now() < deadline) {
-              const runs = (await github.paginate(github.rest.actions.listWorkflowRunsForRepo, {
-                owner, repo, head_sha: headSha, per_page: 100,
-              })).filter((run) => run.id !== context.runId);
+              const listed = await safely(`Listing runs of ${headSha}`, () =>
+                github.paginate(github.rest.actions.listWorkflowRunsForRepo, {
+                  owner, repo, head_sha: headSha, per_page: 100,
+                }));
+              if (listed === undefined) {
+                await sleep(60000);
+                continue;
+              }
+              const runs = listed.filter((run) => run.id !== context.runId);
               const active = runs.filter((run) => ACTIVE.has(run.status));
               if (active.length === 0) {
                 core.info(`All ${runs.length} run(s) of ${headSha} have completed.`);
                 return;
               }
-              for (const run of active) await retryIfStuck(run);
+              for (const run of active) await safely(`Run ${run.id}`, () => retryIfStuck(run));
               await sleep(60000);
             }
             core.info(`Stopped watching ${headSha} after ${process.env.WATCH_MINUTES} minutes.`);
