@@ -63,6 +63,10 @@ jobs:
       fail-fast: false
       matrix:
         os: ${{ fromJson(needs.set_variables.outputs.os) }}
+        # macOS is skipped on pull requests: GitHub-hosted macOS runners are often not
+        # assigned at all here, which blocked every PR. Weekly/manual runs still cover
+        # macOS. See "macOS is not run on pull requests" in CLAUDE.md.
+        exclude: ${{ github.event_name == 'pull_request' && fromJSON('[{"os":"macos-latest"}]') || fromJSON('[]') }}
         java-version: ${{ fromJson(needs.set_variables.outputs.versions_java) }}
     runs-on: ${{ matrix.os }}
     steps:

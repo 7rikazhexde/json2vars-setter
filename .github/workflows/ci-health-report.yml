@@ -32,6 +32,12 @@ jobs:
     steps:
       - name: Collect failures and sync tracking issue
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9
+        env:
+          # Reading Dependabot alerts needs the repo owner's "Dependabot alerts"
+          # permission, which GITHUB_TOKEN cannot get (same secret as
+          # dismiss-stale-poetry-alerts.yml). Optional: without it, failed
+          # security updates are always reported.
+          ALERTS_TOKEN: ${{ secrets.PAT_FOR_PUSHES }}
         with:
           script: |
             const { owner, repo } = context.repo;
@@ -81,8 +87,30 @@ jobs:
               const prev = latest.get(key);
               if (!prev || r.created_at > prev.created_at) latest.set(key, r);
             }
+            // A failed *security* update ("... for <package>") stays the latest job
+            // for its key even after the alert was fixed another way (e.g. an
+            // overrides bump), because Dependabot never retries a fixed alert. Skip
+            // it once no open alert for that package remains (issue #774).
+            const alerts = process.env.ALERTS_TOKEN ? getOctokit(process.env.ALERTS_TOKEN) : null;
+            async function securityUpdateResolved(key) {
+              const m = key.match(/ for (\S+)$/);
+              if (!m || !alerts) return false;
+              try {
+                const open = await alerts.paginate(alerts.rest.dependabot.listAlertsForRepo, {
+                  owner, repo, state: 'open', package: m[1], per_page: 100,
+                });
+                return open.length === 0;
+              } catch (error) {
+                core.warning(`Could not read Dependabot alerts for ${m[1]}: ${error.message}`);
+                return false;
+              }
+            }
             for (const [key, r] of latest) {
               if (r.status === 'completed' && BAD.has(r.conclusion)) {
+                if (await securityUpdateResolved(key)) {
+                  core.info(`Skipping ${key}: no open Dependabot alert for it any more.`);
+                  continue;
+                }
                 rows.push({
                   name: `Dependabot: ${key}`, url: r.html_url,
                   date: r.created_at.slice(0, 10),

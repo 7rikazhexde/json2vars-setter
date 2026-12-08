@@ -210,6 +210,23 @@ the same run as the other workflow). **Adding a language → add its `"<Lang> Te
 this trigger list too**, alongside `merge_gate.yml`'s (see the
 Adding-a-New-Language checklist).
 
+### macOS is not run on pull requests
+
+Every PR-triggered matrix excludes `macos-latest` via
+`exclude: ${{ github.event_name == 'pull_request' && fromJSON('[{"os":"macos-latest"}]') || fromJSON('[]') }}`
+(31 workflows; `action_test.yml` too). **Why:** GitHub-hosted macOS runners for this
+repo are very often never assigned at all — on 2026-12-08, 14 macOS jobs sat queued
+with 0 running while ubuntu/windows ran normally and githubstatus reported no
+incident, and forced cancel + re-run did not help (a re-run only rejoins the back of
+the same starved queue). Every PR (and the Merge Gate) was blocked for 20+ minutes or
+indefinitely, which made development impossible. **How macOS stays covered:** the
+weekly `schedule` and `workflow_dispatch` runs on `main` still include macOS (the
+exclusion is PR-only), and their failures surface in the CI health report. A new
+workflow with an `os` matrix must add the same `exclude` line (and the comment
+pointing here). `unstick-queued-jobs.yml` likewise no longer cancels queued macOS
+jobs, for the same reason; `retry-macos-runner-timeouts.yml` still re-runs them after
+GitHub's own timeout on scheduled runs.
+
 ### Scheduled drift detection (weekly runs + CI health issue)
 
 The per-language `*_test.yml` workflows are paths-filtered, so a language nobody touches
@@ -233,7 +250,11 @@ the **real install on the real runner is the check**:
   Dependabot update job per target, and keeps **one** tracking issue titled
   "CI health: scheduled workflow failures need attention" in sync (created/updated on any
   failure, commented + closed when all green). Zero-step failures are labeled
-  "runner never started (infra)" so they aren't mistaken for real breakage.
+  "runner never started (infra)" so they aren't mistaken for real breakage. A failed
+  Dependabot **security** update (`… for <package>`) is skipped once no open alert for
+  that package remains (read with `PAT_FOR_PUSHES`), because Dependabot never retries an
+  alert that was fixed another way, so the stale failure would otherwise be re-reported
+  for 8 days (#774).
 
 The schedule runs are on `main`, so they don't affect the Merge Gate (it only aggregates
 `pull_request` runs) and they refresh the badges with `main`'s real status. Runner-timeout
@@ -383,7 +404,8 @@ or the addition is incomplete:
    no package manifest), deno, zig — get **no** entry; note that in the PR so
    the omission is intentional, not drift.
 7. **Example CI workflow** — `.github/workflows/<lang>_test.yml` (mirror
-   `ruby_test.yml`): `set_variables` → `run_tests` (matrix) → `update_badge`. The
+   `ruby_test.yml`): `set_variables` → `run_tests` (matrix) → `update_badge`. Keep the
+   PR-only macOS `exclude` line in the matrix (see "macOS is not run on pull requests"). The
    `update_badge` job needs a **dedicated gist** (`<lang>-test-badge.json`, written via
    `GIST_TOKEN`) — its `gistID` must be created by the repo owner and cannot be
    generated programmatically. **Also add the new `"<Lang> Test"` to the
