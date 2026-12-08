@@ -1,0 +1,22 @@
+# zizmor (GitHub Actions security audit) configuration, picked up automatically by
+# `zizmor .github/workflows` in modern-quality.yml. Every exception below is a
+# deliberate design choice; anything else zizmor reports should be fixed.
+rules:
+  unpinned-uses:
+    config:
+      policies:
+        # The self-reference stays a version TAG on purpose (Versioning Rule in
+        # CLAUDE.md): it is what users copy, and sync-version-refs.sh bumps it.
+        "7rikazhexde/json2vars-setter": ref-pin
+        "*": hash-pin
+  self-repository:
+    # `uses: ./` / local reusable workflows are intentional: the self-test
+    # (action_test.yml) and the samples must exercise THIS commit's code.
+    disable: true
+  dangerous-triggers:
+    ignore:
+      # workflow_run aggregators / retriers: they never check out or run PR code,
+      # only read run/job metadata through the API and write a status or re-run.
+      - merge_gate.yml
+      - retry-macos-runner-timeouts.yml
+      - unstick-queued-jobs.yml

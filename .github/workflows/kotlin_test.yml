@@ -34,6 +34,7 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           fetch-depth: 0
 
       - name: Set variables from JSON
@@ -70,6 +71,7 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           fetch-depth: 0
 
       - name: Set up Kotlin ${{ matrix.kotlin-version }}
@@ -80,8 +82,10 @@ jobs:
         # source the version fetcher reads), verify its published SHA-256, and add
         # it to PATH. This avoids depending on the third-party (and self-deprecated)
         # fwilhe2/setup-kotlin action. kotlinc runs on the runner's pre-installed JDK.
+        env:
+          KOTLIN_VERSION: ${{ matrix.kotlin-version }}
         run: |
-          version="${{ matrix.kotlin-version }}"
+          version="${KOTLIN_VERSION}"
           base="https://github.com/JetBrains/kotlin/releases/download/v${version}"
           curl -fsSL -o kotlin-compiler.zip "${base}/kotlin-compiler-${version}.zip"
           curl -fsSL -o kotlin-compiler.zip.sha256 "${base}/kotlin-compiler-${version}.zip.sha256"

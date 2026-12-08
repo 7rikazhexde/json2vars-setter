@@ -59,6 +59,19 @@ All `uses:` actions in `.github/workflows/**` and `action.yml` are pinned to com
 SHAs (with the version tag as a trailing comment) — except the self-reference
 `uses: 7rikazhexde/json2vars-setter@vX.Y.Z`, which the Versioning Rule keeps as a tag.
 
+zizmor (`.github/workflows` + `action.yml`) reports **no low/medium/high findings**;
+keep it that way. Its config `.github/zizmor.yml` holds the only deliberate exceptions
+(self-ref `ref-pin`, `self-repository` for `uses: ./`, `dangerous-triggers` for the three
+`workflow_run` workflows, which never run PR code); the three checkouts that push with
+`PAT_FOR_PUSHES` carry an inline `# zizmor: ignore[artipacked]`. Rules of thumb:
+every `actions/checkout` gets `persist-credentials: false` unless the job pushes;
+`${{ ... }}` never goes inside `run:` (pass it through `env:` — this includes
+`action.yml`, where every input reaches the scripts as an env var); `permissions`
+default to `contents: read` at the workflow level and anything broader is granted
+per job; "is this a Dependabot PR" checks use `github.event.pull_request.user.login`,
+not the spoofable `github.actor`. The remaining *informational* template-injection
+notes are `${{ }}` of trusted values (own step outputs, matrix) in debug `echo`s.
+
 ### Dependabot PR safety gate
 
 A passing test run shows the code still works; it does **not** prove a dependency bump
@@ -361,7 +374,9 @@ or the addition is incomplete:
    `--<lang>` argument, the `args.<lang> = args.<lang> or args.all` line in the `--all` block (a per-language flag overrides `--all`), and
    the `if args.<lang>: language_strategies["<lang>"] = ...` wiring.
 4. **Action contract** — `action.yml`: add the `<lang>-strategy` input, the
-   `versions_<lang>` output, and the strategy-arg building block. **No per-language
+   `versions_<lang>` output, and the strategy-arg building block (the
+   `<LANG>_STRATEGY: ${{ inputs.<lang>-strategy }}` env line of the update step + the
+   `if [[ -n "${<LANG>_STRATEGY}" ]]` block — never inline `${{ inputs.* }}` in `run:`). **No per-language
    summary `echo` is needed**: `features/github_output.py` (`print_output_summary`)
    logs a matrix-proportional summary of only the keys present in the JSON, so the
    action's output log scales with the matrix, not the language set. Also add the
