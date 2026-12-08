@@ -125,6 +125,11 @@ jobs:
               const now = Date.now();
               const stuck = jobs.filter((j) => {
                 if (j.status !== "queued" || (j.steps || []).length !== 0) return false;
+                // macOS jobs are left alone: when the hosted macOS pool is starved,
+                // cancel + re-run only sends the job to the back of the queue
+                // (2026-12-08: 14 macOS jobs queued, 0 running, re-runs did not help).
+                // GitHub's own timeout + retry-macos-runner-timeouts.yml cover them.
+                if ((j.labels || []).some((l) => /macos/i.test(l))) return false;
                 const queuedSince = new Date(j.started_at ?? j.created_at ?? run.run_started_at).getTime();
                 return now - queuedSince > stuckMs;
               });
