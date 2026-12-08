@@ -237,7 +237,11 @@ the **real install on the real runner is the check**:
   Dependabot update job per target, and keeps **one** tracking issue titled
   "CI health: scheduled workflow failures need attention" in sync (created/updated on any
   failure, commented + closed when all green). Zero-step failures are labeled
-  "runner never started (infra)" so they aren't mistaken for real breakage.
+  "runner never started (infra)" so they aren't mistaken for real breakage. A failed
+  Dependabot **security** update (`… for <package>`) is skipped once no open alert for
+  that package remains (read with `PAT_FOR_PUSHES`), because Dependabot never retries an
+  alert that was fixed another way, so the stale failure would otherwise be re-reported
+  for 8 days (#774).
 
 The schedule runs are on `main`, so they don't affect the Merge Gate (it only aggregates
 `pull_request` runs) and they refresh the badges with `main`'s real status. Runner-timeout
