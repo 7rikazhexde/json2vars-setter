@@ -54,7 +54,7 @@ _Cache last updated: 2026-12-03T04:50:33.525371._
 
 ```yaml
 - name: Set up Node.js
-  uses: actions/setup-node@v7.1.0
+  uses: actions/setup-node@v7.2.0
   with:
     node-version: ${{ matrix.node-version }}
     cache: 'npm'
