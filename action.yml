@@ -7,7 +7,7 @@ branding:
 inputs:
   # Basic Settings
   json-file:
-    description: 'Path to the JSON file'
+    description: 'Path to the matrix JSON file (JSONC is accepted: // and /* */ comments, trailing commas; updates keep the comments)'
     required: true
     default: '.github/json2vars-setter/matrix.json'
 
@@ -290,14 +290,41 @@ runs:
       id: update_matrix
       if: ${{ inputs.update-matrix == 'true' }}
       shell: bash
+      # Inputs reach the script only through env (never inlined into run:), so
+      # a crafted input value cannot inject shell code.
       env:
         COMPAT_POLICY: ${{ inputs.compat-policy }}
+        JSON_FILE_INPUT: ${{ inputs.json-file }}
+        UPDATE_STRATEGY: ${{ inputs.update-strategy }}
+        DRY_RUN: ${{ inputs.dry-run }}
+        PYTHON_STRATEGY: ${{ inputs.python-strategy }}
+        NODEJS_STRATEGY: ${{ inputs.nodejs-strategy }}
+        RUBY_STRATEGY: ${{ inputs.ruby-strategy }}
+        GO_STRATEGY: ${{ inputs.go-strategy }}
+        RUST_STRATEGY: ${{ inputs.rust-strategy }}
+        PHP_STRATEGY: ${{ inputs.php-strategy }}
+        DOTNET_STRATEGY: ${{ inputs.dotnet-strategy }}
+        JAVA_STRATEGY: ${{ inputs.java-strategy }}
+        DENO_STRATEGY: ${{ inputs.deno-strategy }}
+        BUN_STRATEGY: ${{ inputs.bun-strategy }}
+        ZIG_STRATEGY: ${{ inputs.zig-strategy }}
+        ELIXIR_STRATEGY: ${{ inputs.elixir-strategy }}
+        DART_STRATEGY: ${{ inputs.dart-strategy }}
+        SWIFT_STRATEGY: ${{ inputs.swift-strategy }}
+        JULIA_STRATEGY: ${{ inputs.julia-strategy }}
+        CRYSTAL_STRATEGY: ${{ inputs.crystal-strategy }}
+        HASKELL_STRATEGY: ${{ inputs.haskell-strategy }}
+        OCAML_STRATEGY: ${{ inputs.ocaml-strategy }}
+        KOTLIN_STRATEGY: ${{ inputs.kotlin-strategy }}
+        CLANG_STRATEGY: ${{ inputs.clang-strategy }}
+        GCC_STRATEGY: ${{ inputs.gcc-strategy }}
+        FLUTTER_STRATEGY: ${{ inputs.flutter-strategy }}
       run: |
         echo "Dynamically updating matrix..."
         ARGS=()
 
         # Use absolute path for JSON file
-        JSON_ABSOLUTE_PATH="${{ github.workspace }}/${{ inputs.json-file }}"
+        JSON_ABSOLUTE_PATH="${GITHUB_WORKSPACE}/${JSON_FILE_INPUT}"
         ARGS+=("--json-file" "${JSON_ABSOLUTE_PATH}")
 
         echo "JSON file path: ${JSON_ABSOLUTE_PATH}"
@@ -314,79 +341,79 @@ runs:
 
         # update-strategy is the default for every language; a <lang>-strategy
         # input overrides it for that language (matrix_update merges the two)
-        if [[ -n "${{ inputs.update-strategy }}" ]]; then
-          ARGS+=("--all" "${{ inputs.update-strategy }}")
+        if [[ -n "${UPDATE_STRATEGY}" ]]; then
+          ARGS+=("--all" "${UPDATE_STRATEGY}")
         fi
         # Per-language strategies
-        if [[ -n "${{ inputs.python-strategy }}" ]]; then
-          ARGS+=("--python" "${{ inputs.python-strategy }}")
+        if [[ -n "${PYTHON_STRATEGY}" ]]; then
+          ARGS+=("--python" "${PYTHON_STRATEGY}")
         fi
-        if [[ -n "${{ inputs.nodejs-strategy }}" ]]; then
-          ARGS+=("--nodejs" "${{ inputs.nodejs-strategy }}")
+        if [[ -n "${NODEJS_STRATEGY}" ]]; then
+          ARGS+=("--nodejs" "${NODEJS_STRATEGY}")
         fi
-        if [[ -n "${{ inputs.ruby-strategy }}" ]]; then
-          ARGS+=("--ruby" "${{ inputs.ruby-strategy }}")
+        if [[ -n "${RUBY_STRATEGY}" ]]; then
+          ARGS+=("--ruby" "${RUBY_STRATEGY}")
         fi
-        if [[ -n "${{ inputs.go-strategy }}" ]]; then
-          ARGS+=("--go" "${{ inputs.go-strategy }}")
+        if [[ -n "${GO_STRATEGY}" ]]; then
+          ARGS+=("--go" "${GO_STRATEGY}")
         fi
-        if [[ -n "${{ inputs.rust-strategy }}" ]]; then
-          ARGS+=("--rust" "${{ inputs.rust-strategy }}")
+        if [[ -n "${RUST_STRATEGY}" ]]; then
+          ARGS+=("--rust" "${RUST_STRATEGY}")
         fi
-        if [[ -n "${{ inputs.php-strategy }}" ]]; then
-          ARGS+=("--php" "${{ inputs.php-strategy }}")
+        if [[ -n "${PHP_STRATEGY}" ]]; then
+          ARGS+=("--php" "${PHP_STRATEGY}")
         fi
-        if [[ -n "${{ inputs.dotnet-strategy }}" ]]; then
-          ARGS+=("--dotnet" "${{ inputs.dotnet-strategy }}")
+        if [[ -n "${DOTNET_STRATEGY}" ]]; then
+          ARGS+=("--dotnet" "${DOTNET_STRATEGY}")
         fi
-        if [[ -n "${{ inputs.java-strategy }}" ]]; then
-          ARGS+=("--java" "${{ inputs.java-strategy }}")
+        if [[ -n "${JAVA_STRATEGY}" ]]; then
+          ARGS+=("--java" "${JAVA_STRATEGY}")
         fi
-        if [[ -n "${{ inputs.deno-strategy }}" ]]; then
-          ARGS+=("--deno" "${{ inputs.deno-strategy }}")
+        if [[ -n "${DENO_STRATEGY}" ]]; then
+          ARGS+=("--deno" "${DENO_STRATEGY}")
         fi
-        if [[ -n "${{ inputs.bun-strategy }}" ]]; then
-          ARGS+=("--bun" "${{ inputs.bun-strategy }}")
+        if [[ -n "${BUN_STRATEGY}" ]]; then
+          ARGS+=("--bun" "${BUN_STRATEGY}")
         fi
-        if [[ -n "${{ inputs.zig-strategy }}" ]]; then
-          ARGS+=("--zig" "${{ inputs.zig-strategy }}")
+        if [[ -n "${ZIG_STRATEGY}" ]]; then
+          ARGS+=("--zig" "${ZIG_STRATEGY}")
         fi
-        if [[ -n "${{ inputs.elixir-strategy }}" ]]; then
-          ARGS+=("--elixir" "${{ inputs.elixir-strategy }}")
+        if [[ -n "${ELIXIR_STRATEGY}" ]]; then
+          ARGS+=("--elixir" "${ELIXIR_STRATEGY}")
         fi
-        if [[ -n "${{ inputs.dart-strategy }}" ]]; then
-          ARGS+=("--dart" "${{ inputs.dart-strategy }}")
+        if [[ -n "${DART_STRATEGY}" ]]; then
+          ARGS+=("--dart" "${DART_STRATEGY}")
         fi
-        if [[ -n "${{ inputs.swift-strategy }}" ]]; then
-          ARGS+=("--swift" "${{ inputs.swift-strategy }}")
+        if [[ -n "${SWIFT_STRATEGY}" ]]; then
+          ARGS+=("--swift" "${SWIFT_STRATEGY}")
         fi
-        if [[ -n "${{ inputs.julia-strategy }}" ]]; then
-          ARGS+=("--julia" "${{ inputs.julia-strategy }}")
+        if [[ -n "${JULIA_STRATEGY}" ]]; then
+          ARGS+=("--julia" "${JULIA_STRATEGY}")
         fi
-        if [[ -n "${{ inputs.crystal-strategy }}" ]]; then
-          ARGS+=("--crystal" "${{ inputs.crystal-strategy }}")
+        if [[ -n "${CRYSTAL_STRATEGY}" ]]; then
+          ARGS+=("--crystal" "${CRYSTAL_STRATEGY}")
         fi
-        if [[ -n "${{ inputs.haskell-strategy }}" ]]; then
-          ARGS+=("--haskell" "${{ inputs.haskell-strategy }}")
+        if [[ -n "${HASKELL_STRATEGY}" ]]; then
+          ARGS+=("--haskell" "${HASKELL_STRATEGY}")
         fi
-        if [[ -n "${{ inputs.ocaml-strategy }}" ]]; then
-          ARGS+=("--ocaml" "${{ inputs.ocaml-strategy }}")
+        if [[ -n "${OCAML_STRATEGY}" ]]; then
+          ARGS+=("--ocaml" "${OCAML_STRATEGY}")
         fi
-        if [[ -n "${{ inputs.kotlin-strategy }}" ]]; then
-          ARGS+=("--kotlin" "${{ inputs.kotlin-strategy }}")
+        if [[ -n "${KOTLIN_STRATEGY}" ]]; then
+          ARGS+=("--kotlin" "${KOTLIN_STRATEGY}")
         fi
-        if [[ -n "${{ inputs.clang-strategy }}" ]]; then
-          ARGS+=("--clang" "${{ inputs.clang-strategy }}")
+        if [[ -n "${CLANG_STRATEGY}" ]]; then
+          ARGS+=("--clang" "${CLANG_STRATEGY}")
         fi
-        if [[ -n "${{ inputs.gcc-strategy }}" ]]; then
-          ARGS+=("--gcc" "${{ inputs.gcc-strategy }}")
+        if [[ -n "${GCC_STRATEGY}" ]]; then
+          ARGS+=("--gcc" "${GCC_STRATEGY}")
         fi
-        if [[ -n "${{ inputs.flutter-strategy }}" ]]; then
-          ARGS+=("--flutter" "${{ inputs.flutter-strategy }}")
+        if [[ -n "${FLUTTER_STRATEGY}" ]]; then
+          ARGS+=("--flutter" "${FLUTTER_STRATEGY}")
         fi
 
         # Set dry-run flag
-        if [[ "${{ inputs.dry-run }}" == "true" ]]; then
+        if [[ "${DRY_RUN}" == "true" ]]; then
           ARGS+=("--dry-run")
         fi
 
@@ -414,31 +441,43 @@ runs:
       shell: bash
       env:
         COMPAT_POLICY: ${{ inputs.compat-policy }}
+        JSON_FILE_INPUT: ${{ inputs.json-file }}
+        CACHE_FILE_INPUT: ${{ inputs.cache-file }}
+        CACHE_LANGUAGES: ${{ inputs.cache-languages }}
+        FORCE_CACHE_UPDATE: ${{ inputs.force-cache-update }}
+        CACHE_MAX_AGE: ${{ inputs.cache-max-age }}
+        CACHE_COUNT: ${{ inputs.cache-count }}
+        OUTPUT_COUNT: ${{ inputs.output-count }}
+        TEMPLATE_ONLY: ${{ inputs.template-only }}
+        CACHE_ONLY: ${{ inputs.cache-only }}
+        CACHE_INCREMENTAL: ${{ inputs.cache-incremental }}
+        KEEP_EXISTING: ${{ inputs.keep-existing }}
+        SORT_ORDER: ${{ inputs.sort-order }}
       run: |
         echo "Using cached version information..."
         ARGS=()
 
         # Parse languages list
-        IFS=',' read -ra LANGS <<< "${{ inputs.cache-languages }}"
+        IFS=',' read -ra LANGS <<< "${CACHE_LANGUAGES}"
         if [[ "${LANGS[*]}" != "all" ]]; then
           ARGS+=("--languages" "${LANGS[@]}")
         fi
 
         # Add cache configuration options
-        if [[ "${{ inputs.force-cache-update }}" == "true" ]]; then
+        if [[ "${FORCE_CACHE_UPDATE}" == "true" ]]; then
           ARGS+=("--force")
         fi
 
-        ARGS+=("--max-age" "${{ inputs.cache-max-age }}")
-        ARGS+=("--count" "${{ inputs.cache-count }}")
+        ARGS+=("--max-age" "${CACHE_MAX_AGE}")
+        ARGS+=("--count" "${CACHE_COUNT}")
 
-        if [[ "${{ inputs.output-count }}" != "0" ]]; then
-          ARGS+=("--output-count" "${{ inputs.output-count }}")
+        if [[ "${OUTPUT_COUNT}" != "0" ]]; then
+          ARGS+=("--output-count" "${OUTPUT_COUNT}")
         fi
 
         # Use absolute paths for all file inputs
-        CACHE_FILE="${{ github.workspace }}/${{ inputs.cache-file }}"
-        JSON_FILE="${{ github.workspace }}/${{ inputs.json-file }}"
+        CACHE_FILE="${GITHUB_WORKSPACE}/${CACHE_FILE_INPUT}"
+        JSON_FILE="${GITHUB_WORKSPACE}/${JSON_FILE_INPUT}"
 
         # Check if JSON file exists
         if [ ! -f "${JSON_FILE}" ]; then
@@ -451,28 +490,28 @@ runs:
         cp "${JSON_FILE}" "${BEFORE}"
 
         # Create parent directory for cache file if it doesn't exist
-        mkdir -p $(dirname "${CACHE_FILE}")
+        mkdir -p "$(dirname "${CACHE_FILE}")"
 
         ARGS+=("--cache-file" "${CACHE_FILE}")
         ARGS+=("--template-file" "${JSON_FILE}")
 
-        if [[ "${{ inputs.template-only }}" == "true" ]]; then
+        if [[ "${TEMPLATE_ONLY}" == "true" ]]; then
           ARGS+=("--template-only")
         fi
 
-        if [[ "${{ inputs.cache-only }}" == "true" ]]; then
+        if [[ "${CACHE_ONLY}" == "true" ]]; then
           ARGS+=("--cache-only")
         fi
 
-        if [[ "${{ inputs.cache-incremental }}" == "true" ]]; then
+        if [[ "${CACHE_INCREMENTAL}" == "true" ]]; then
           ARGS+=("--incremental")
         fi
 
-        if [[ "${{ inputs.keep-existing }}" == "true" ]]; then
+        if [[ "${KEEP_EXISTING}" == "true" ]]; then
           ARGS+=("--keep-existing")
         fi
 
-        ARGS+=("--sort" "${{ inputs.sort-order }}")
+        ARGS+=("--sort" "${SORT_ORDER}")
         ARGS+=("--compat-policy" "${COMPAT_POLICY}")
 
         # Enable verbose logging
@@ -501,7 +540,7 @@ runs:
       shell: bash
       run: |
         # Define JSON file path with absolute path
-        JSON_ABSOLUTE_PATH="${{ github.workspace }}/${{ inputs.json-file }}"
+        JSON_ABSOLUTE_PATH="${GITHUB_WORKSPACE}/${JSON_FILE_INPUT}"
         echo "Processing JSON file: ${JSON_ABSOLUTE_PATH}"
 
         # Verify that the file exists
@@ -518,6 +557,6 @@ runs:
         fi
         uv run --no-sync python -m json2vars_setter.features.github_output "${PARSE_ARGS[@]}"
       env:
-        GITHUB_OUTPUT: $GITHUB_OUTPUT
+        JSON_FILE_INPUT: ${{ inputs.json-file }}
         OS_RESOLUTION: ${{ inputs.os-resolution }}
         SUMMARY: ${{ inputs.summary }}

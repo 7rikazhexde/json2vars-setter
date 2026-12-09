@@ -4,6 +4,8 @@ import os
 import sys
 from typing import Dict, List, Optional, Tuple
 
+from json2vars_setter import jsonc
+
 
 def set_github_output(outputs: Dict[str, str], debug: bool) -> None:
     """
@@ -116,7 +118,7 @@ def numeric_version_warnings(text: str) -> List[str]:
         One ASCII message per numeric version (empty when all are strings)
     """
     try:
-        data = json.loads(text, parse_float=_FloatLiteral)
+        data = jsonc.loads(text, parse_float=_FloatLiteral)
     except ValueError:
         return []
     versions = data.get("versions") if isinstance(data, dict) else None
@@ -288,7 +290,8 @@ def main(argv: Optional[List[str]] = None) -> None:
     # Load the JSON data from the file
     with open(json_file, "r", encoding="utf-8") as f:
         text = f.read()
-    data = json.loads(text)
+    # JSONC: comments and trailing commas are accepted
+    data = jsonc.loads(text)
 
     # Warn about versions written as numbers (3.10 would silently become 3.1)
     for message in numeric_version_warnings(text):
