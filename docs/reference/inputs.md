@@ -10,7 +10,7 @@ For detailed behavior and examples, follow the links in each section.
 
 ```yaml
 - id: json2vars
-  uses: 7rikazhexde/json2vars-setter@v2.2.0
+  uses: 7rikazhexde/json2vars-setter@v2.3.0
   with:
     json-file: .github/json2vars-setter/matrix.json   # the only input most workflows need
 ```

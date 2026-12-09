@@ -41,7 +41,7 @@ jobs:
 
       - name: Build the matrix from the version cache
         id: json2vars
-        uses: 7rikazhexde/json2vars-setter@v2.2.0
+        uses: 7rikazhexde/json2vars-setter@v2.3.0
         with:
           json-file: examples/showcase/version-cache/matrix.json
           use-cache: 'true'

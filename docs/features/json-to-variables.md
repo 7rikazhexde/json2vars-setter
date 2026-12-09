@@ -100,7 +100,7 @@ The parser generates these outputs:
 ```yaml
 - name: Set variables from JSON
   id: json2vars
-  uses: 7rikazhexde/json2vars-setter@v2.2.0
+  uses: 7rikazhexde/json2vars-setter@v2.3.0
   with:
     json-file: .github/json2vars-setter/sample/matrix.json
 ```
@@ -187,7 +187,7 @@ matter) and point `json-file` at it:
 ```
 
 ```yaml
-- uses: 7rikazhexde/json2vars-setter@v2.2.0
+- uses: 7rikazhexde/json2vars-setter@v2.3.0
   with:
     json-file: .github/json2vars-setter/matrix.jsonc
 ```

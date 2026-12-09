@@ -31,7 +31,7 @@ permissions:
   contents: read
 
 jobs:
-  # In your repository: uses: 7rikazhexde/json2vars-setter/.github/workflows/update-matrix-pr.yml@v2.2.0
+  # In your repository: uses: 7rikazhexde/json2vars-setter/.github/workflows/update-matrix-pr.yml@v2.3.0
   update:
     uses: ./.github/workflows/update-matrix-pr.yml
     with:

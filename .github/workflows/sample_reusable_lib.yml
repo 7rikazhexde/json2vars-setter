@@ -45,6 +45,6 @@ jobs:
 
       - name: Parse the matrix JSON
         id: json2vars
-        uses: 7rikazhexde/json2vars-setter@v2.2.0
+        uses: 7rikazhexde/json2vars-setter@v2.3.0
         with:
           json-file: ${{ inputs.json-file }}

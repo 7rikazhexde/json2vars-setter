@@ -26,7 +26,7 @@ on:
 
 jobs:
   update-matrix:
-    uses: 7rikazhexde/json2vars-setter/.github/workflows/update-matrix-pr.yml@v2.2.0
+    uses: 7rikazhexde/json2vars-setter/.github/workflows/update-matrix-pr.yml@v2.3.0
     with:
       json-file: .github/json2vars-setter/matrix.json
       strategies: '{"python": "stable", "nodejs": "both"}'

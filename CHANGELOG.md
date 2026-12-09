@@ -1,3 +1,21 @@
+# [v2.3.0](https://github.com/7rikazhexde/json2vars-setter/compare/v2.2.0...v2.3.0) (2026-12-09)
+
+## ✨ New Features
+- [`756d2e6`](https://github.com/7rikazhexde/json2vars-setter/commit/756d2e6)  accept JSONC (comments, trailing commas) in the matrix file (#785) (Issues: [`#785`](https://github.com/7rikazhexde/json2vars-setter/issues/785) [`#784`](https://github.com/7rikazhexde/json2vars-setter/issues/784))
+
+## 🔒 Security
+- [`abfa53c`](https://github.com/7rikazhexde/json2vars-setter/commit/abfa53c)  bump glob to 14.0.6+ in examples/nodejs (GHSA-c6wh-w8c3-cv3g) (#780) (Issues: [`#780`](https://github.com/7rikazhexde/json2vars-setter/issues/780))
+- [`30f312e`](https://github.com/7rikazhexde/json2vars-setter/commit/30f312e)  fix zizmor findings and typos in workflows and action.yml (#781) (Issues: [`#781`](https://github.com/7rikazhexde/json2vars-setter/issues/781))
+
+## ⬆️ Dependencies
+- [`c0a0fb6`](https://github.com/7rikazhexde/json2vars-setter/commit/c0a0fb6)  Update zensical requirement (#773) (Issues: [`#773`](https://github.com/7rikazhexde/json2vars-setter/issues/773))
+- [`eb2b1b4`](https://github.com/7rikazhexde/json2vars-setter/commit/eb2b1b4)  Update pre-commit hooks [skip ci] 
+- [`f416ab5`](https://github.com/7rikazhexde/json2vars-setter/commit/f416ab5)  Bump filelock from 4.2.6 to 4.3.0 (#777) (Issues: [`#777`](https://github.com/7rikazhexde/json2vars-setter/issues/777))
+- [`1bd4b10`](https://github.com/7rikazhexde/json2vars-setter/commit/1bd4b10)  Bump org.junit.jupiter:junit-jupiter (#776) (Issues: [`#776`](https://github.com/7rikazhexde/json2vars-setter/issues/776))
+- [`3515725`](https://github.com/7rikazhexde/json2vars-setter/commit/3515725)  Bump rubocop (#775) (Issues: [`#775`](https://github.com/7rikazhexde/json2vars-setter/issues/775))
+- [`d1742be`](https://github.com/7rikazhexde/json2vars-setter/commit/d1742be)  Bump the dependencies group with 4 updates (#778) (Issues: [`#778`](https://github.com/7rikazhexde/json2vars-setter/issues/778))
+- [`f504428`](https://github.com/7rikazhexde/json2vars-setter/commit/f504428)  Update zensical requirement (#788) (Issues: [`#788`](https://github.com/7rikazhexde/json2vars-setter/issues/788))
+
 # [v2.2.0](https://github.com/7rikazhexde/json2vars-setter/compare/v2.1.0...v2.2.0) (2026-12-03)
 
 ## ✨ New Features

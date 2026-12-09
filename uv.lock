@@ -355,7 +355,7 @@ wheels = [
 
 [[package]]
 name = "json2vars-setter"
-version = "2.2.0"
+version = "2.3.0"
 source = { editable = "." }
 dependencies = [
     { name = "requests" },
@@ -393,7 +393,7 @@ dev = [
     { name = "pytest-testmon", specifier = ">=2.1.4,<3.0.0" },
     { name = "ruff", specifier = ">=0.15.10,<0.18.0" },
     { name = "types-requests", specifier = ">=2.32.0,<3.0.0" },
-    { name = "zensical", specifier = ">=0.0.32,<0.1.5" },
+    { name = "zensical", specifier = ">=0.0.32,<0.1.6" },
 ]
 
 [[package]]
