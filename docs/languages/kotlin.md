@@ -53,8 +53,10 @@ _Cache last updated: 2026-12-03T04:50:42.640455._
 ```yaml
 - name: Set up Kotlin ${{ matrix.kotlin-version }}
   shell: bash
+  env:
+    KOTLIN_VERSION: ${{ matrix.kotlin-version }}
   run: |
-    version="${{ matrix.kotlin-version }}"
+    version="${KOTLIN_VERSION}"
     base="https://github.com/JetBrains/kotlin/releases/download/v${version}"
     curl -fsSL -o kotlin-compiler.zip "${base}/kotlin-compiler-${version}.zip"
     curl -fsSL -o kotlin-compiler.zip.sha256 "${base}/kotlin-compiler-${version}.zip.sha256"

@@ -15,8 +15,8 @@ on:
     - cron: '0 0 * * 1'
   workflow_dispatch:
 
+# actions: write (cache deletion) is granted per job, not workflow-wide.
 permissions:
-  actions: write
   contents: read
 
 jobs:
@@ -24,6 +24,8 @@ jobs:
   cleanup-pr-caches:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
+    permissions:
+      actions: write
     steps:
       - name: Delete caches for the closed PR
         env:
@@ -52,6 +54,8 @@ jobs:
   cleanup-stale-caches:
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
+    permissions:
+      actions: write
     env:
       MAX_AGE_DAYS: 7
     steps:
