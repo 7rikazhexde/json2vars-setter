@@ -717,3 +717,34 @@ def test_update_matrix_json_compat_drops_everything(
     )
     update_matrix_json(str(matrix), {"python": "latest"}, compat_policy="drop-versions")
     assert json.loads(matrix.read_text())["versions"]["python"] == ["x"]
+
+
+def test_jsonc_comments_survive_load_and_save(tmp_path: Path) -> None:
+    """A JSONC matrix loads, and saving a version change keeps its comments"""
+    path = tmp_path / "matrix.jsonc"
+    path.write_text(
+        '{\n    "os": ["ubuntu-latest"], // runners\n'
+        '    "versions": {\n        "python": ["3.12"] // pinned\n    },\n}\n',
+        encoding="utf-8",
+    )
+    data = load_json_file(str(path))
+    data["versions"] = {"python": ["3.13"], "go": ["1.24"]}
+    save_json_file(str(path), data)
+
+    text = path.read_text(encoding="utf-8")
+    assert "// runners" in text and "// pinned" in text
+    assert load_json_file(str(path)) == data
+
+
+def test_jsonc_save_warns_when_comments_cannot_be_kept(
+    tmp_path: Path, mocker: MockerFixture
+) -> None:
+    """Removing a key falls back to plain JSON with a warning"""
+    path = tmp_path / "matrix.jsonc"
+    path.write_text('{"os": [], "extra": 1} // c\n', encoding="utf-8")
+    logger = mocker.patch("json2vars_setter.features.matrix_update.logger")
+
+    save_json_file(str(path), {"os": []})
+
+    assert json.loads(path.read_text(encoding="utf-8")) == {"os": []}
+    assert "comments could not be kept" in logger.warning.call_args[0][0]

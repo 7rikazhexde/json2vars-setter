@@ -18,6 +18,7 @@ on:
       - 'json2vars_setter/**'
       - 'pyproject.toml'
       - 'uv.lock'
+      - 'tests/python_project_matrix.jsonc'
       - '.github/workflows/action_test.yml'
   # Weekly drift check (the update job calls the live version APIs)
   schedule:
@@ -54,6 +55,14 @@ jobs:
         with:
           json-file: tests/python_project_matrix.json
 
+      # JSONC: the same matrix with comments and trailing commas must give the
+      # same outputs as the plain JSON above (issue #784)
+      - name: Parse the JSONC fixture
+        id: jsonc
+        uses: ./
+        with:
+          json-file: tests/python_project_matrix.jsonc
+
       - name: Parse with the job summary turned off
         id: nosummary
         uses: ./
@@ -65,6 +74,9 @@ jobs:
         shell: bash
         env:
           NOSUMMARY_OS: ${{ steps.nosummary.outputs.os }}
+          JSONC_OS: ${{ steps.jsonc.outputs.os }}
+          JSONC_PYTHON: ${{ steps.jsonc.outputs.versions_python }}
+          JSONC_GHPAGES: ${{ steps.jsonc.outputs.ghpages_branch }}
           CHANGED: ${{ steps.json2vars.outputs.changed }}
           OS: ${{ steps.json2vars.outputs.os }}
           PYTHON: ${{ steps.json2vars.outputs.versions_python }}
@@ -72,6 +84,9 @@ jobs:
           echo "changed=${CHANGED} os=${OS} python=${PYTHON}"
           test "${CHANGED}" = "false"
           test "${NOSUMMARY_OS}" = "${OS}"
+          test "${JSONC_OS}" = "${OS}"
+          test "${JSONC_PYTHON}" = "${PYTHON}"
+          test "${JSONC_GHPAGES}" = "gh-gapes"
           python3 -c 'import json,os; assert json.loads(os.environ["OS"]); assert json.loads(os.environ["PYTHON"])' \
             || python -c 'import json,os; assert json.loads(os.environ["OS"]); assert json.loads(os.environ["PYTHON"])'
 
@@ -165,3 +180,35 @@ jobs:
           test "${CHANGED}" = "true"
           # python-strategy: both -> stable + latest; go uses update-strategy: stable -> 1
           python3 -c 'import json,os; p=json.loads(os.environ["PYTHON"]); g=json.loads(os.environ["GO"]); assert len(p) == 2, p; assert len(g) == 1 and g != ["0.0.1"], g'
+
+      # JSONC: updating a commented matrix keeps the comments (issue #784)
+      - name: Write a stale JSONC matrix
+        run: |
+          cat > selftest/matrix.jsonc <<'JSONC'
+          {
+              // runners for the test matrix
+              "os": ["ubuntu-latest"],
+              "versions": {
+                  "python": ["0.0.1"], /* refreshed by update-matrix */
+              },
+          }
+          JSONC
+
+      - name: Update the JSONC matrix
+        id: update_jsonc
+        uses: ./
+        with:
+          json-file: selftest/matrix.jsonc
+          update-matrix: 'true'
+          python-strategy: 'stable'
+
+      - name: Check the JSONC matrix kept its comments
+        env:
+          CHANGED: ${{ steps.update_jsonc.outputs.changed }}
+          PYTHON: ${{ steps.update_jsonc.outputs.versions_python }}
+        run: |
+          cat selftest/matrix.jsonc
+          test "${CHANGED}" = "true"
+          grep -qF '// runners for the test matrix' selftest/matrix.jsonc
+          grep -qF '/* refreshed by update-matrix */' selftest/matrix.jsonc
+          python3 -c 'import json,os; p=json.loads(os.environ["PYTHON"]); assert len(p) == 1 and p != ["0.0.1"], p'

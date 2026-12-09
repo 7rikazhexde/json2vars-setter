@@ -831,9 +831,9 @@ def test_generate_version_template_with_existing_mock(mocker: MockFixture) -> No
     mock_dumps = mocker.patch("json2vars_setter.features.version_cache.json.dumps")
     # Mock file opening
     mock_open = mocker.patch("builtins.open", mocker.mock_open())
-    # Mock json.load for existing file
+    # Mock the JSONC reader for the existing file
     mock_load = mocker.patch(
-        "json2vars_setter.features.version_cache.json.load",
+        "json2vars_setter.features.version_cache.jsonc.loads",
         return_value={
             "os": ["ubuntu-latest"],
             "versions": {
@@ -845,6 +845,8 @@ def test_generate_version_template_with_existing_mock(mocker: MockFixture) -> No
     )
     # Mock Path.exists to simulate an existing file
     mocker.patch("pathlib.Path.exists", return_value=True)
+    # The output file's current text (plain JSON, so it is re-serialized)
+    mocker.patch("pathlib.Path.read_text", return_value="{}")
     # Mock logger for debugging and verification
     mock_logger = mocker.patch("json2vars_setter.features.version_cache.logger")
 
@@ -1009,7 +1011,7 @@ def test_generate_template_none_values(mocker: MockFixture) -> None:
     # Explicitly use mock_dumps to satisfy mypy
     mock_dumps.assert_called_once()
     # Explicitly use mock_open to satisfy mypy
-    mock_open.assert_called_once_with(Path("template.json"), "w")
+    mock_open.assert_called_once_with(Path("template.json"), "w", encoding="utf-8")
     # Explicitly use mock_logger to satisfy mypy
     mock_logger.info.assert_any_call(
         "Added golang versions to template (1 versions, desc order)"
@@ -1039,7 +1041,7 @@ def test_generate_template_none_values(mocker: MockFixture) -> None:
     # Explicitly use mock_dumps to satisfy mypy
     mock_dumps.assert_called_once()
     # Explicitly use mock_open to satisfy mypy
-    mock_open.assert_called_once_with(Path("template.json"), "w")
+    mock_open.assert_called_once_with(Path("template.json"), "w", encoding="utf-8")
     # Explicitly use mock_logger to satisfy mypy
     mock_logger.info.assert_any_call(
         "Added golang versions to template (1 versions, desc order)"
@@ -1066,7 +1068,7 @@ def test_generate_template_none_values(mocker: MockFixture) -> None:
     # Explicitly use mock_dumps to satisfy mypy
     mock_dumps.assert_called_once()
     # Explicitly use mock_open to satisfy mypy
-    mock_open.assert_called_once_with(Path("template.json"), "w")
+    mock_open.assert_called_once_with(Path("template.json"), "w", encoding="utf-8")
     # Explicitly use mock_logger to satisfy mypy
     mock_logger.info.assert_any_call(
         "Added golang versions to template (1 versions, desc order)"
@@ -2348,3 +2350,54 @@ def test_main_compat_policy(
     else:
         load.assert_called_once_with(cache_file, max_age_days=1)
         resolve.assert_not_called()
+
+
+CACHE_FOR_TEMPLATE: JsonObject = {
+    "languages": {
+        "python": {
+            "latest": "3.14.0",
+            "stable": "3.13.5",
+            "recent_releases": [
+                {"version": "3.14.0", "prerelease": False},
+                {"version": "3.13.5", "prerelease": False},
+            ],
+        }
+    }
+}
+
+
+def test_generate_version_template_keeps_jsonc_comments(tmp_path: Path) -> None:
+    """An existing JSONC template keeps its comments when regenerated"""
+    template = tmp_path / "matrix.jsonc"
+    template.write_text(
+        '{\n    // runners\n    "os": ["ubuntu-latest"],\n'
+        '    "versions": {\n        "python": ["3.11"], // refreshed weekly\n    },\n'
+        '    "ghpages_branch": "gh-pages"\n}\n',
+        encoding="utf-8",
+    )
+
+    generate_version_template(CACHE_FOR_TEMPLATE, template, template)
+
+    text = template.read_text(encoding="utf-8")
+    assert "// runners" in text and "// refreshed weekly" in text
+    assert '"3.14.0"' in text and '"3.11"' not in text
+
+
+def test_generate_version_template_warns_when_comments_dropped(
+    tmp_path: Path, mocker: MockFixture
+) -> None:
+    """An empty versions object has no anchor to insert into: plain rewrite + warning"""
+    template = tmp_path / "matrix.jsonc"
+    template.write_text(
+        '{"os": ["ubuntu-latest"], "versions": {}, "custom": 1} // c\n',
+        encoding="utf-8",
+    )
+    logger = mocker.patch("json2vars_setter.features.version_cache.logger")
+
+    generate_version_template(CACHE_FOR_TEMPLATE, template, template)
+
+    assert "// c" not in template.read_text(encoding="utf-8")
+    assert any(
+        "comments could not be kept" in str(call.args[0])
+        for call in logger.warning.call_args_list
+    )

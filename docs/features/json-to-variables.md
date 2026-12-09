@@ -167,6 +167,44 @@ This example generates the following output variables:
 - `versions_python`: `["3.10", "3.11", "3.12"]`
 - `ghpages_branch`: `"gh-pages"`
 
+## Comments in the Matrix File (JSONC)
+
+The matrix file may be **JSONC**: `//` line comments, `/* */` block comments and
+trailing commas are accepted everywhere the file is read (parsing, `update-matrix`,
+`use-cache`). Name it `matrix.jsonc` (or keep `matrix.json`; the extension doesn't
+matter) and point `json-file` at it:
+
+```jsonc
+{
+    // Runners for the test matrix
+    "os": ["ubuntu-latest", "windows-latest", "macos-latest"],
+    "versions": {
+        "python": ["3.11", "3.12", "3.13"], /* oldest = our support floor */
+        "nodejs": ["20", "22"], // keep 20 until its EOL
+    },
+    "ghpages_branch": "gh-pages",
+}
+```
+
+```yaml
+- uses: 7rikazhexde/json2vars-setter@v2.2.0
+  with:
+    json-file: .github/json2vars-setter/matrix.jsonc
+```
+
+The outputs are exactly the same as for the equivalent plain JSON.
+
+**Updates keep your comments.** When `update-matrix` or `use-cache` writes the file back,
+only the values that changed are replaced (and new languages are inserted), so comments
+and the rest of your layout stay. Two limits:
+
+- A comment **inside** a value that gets replaced (e.g. between the items of
+  `"python": [...]`) goes with the old value — put comments next to the key instead.
+- If a change can't be applied in place (e.g. inserting into an empty `"versions": {}`),
+  the file is rewritten as plain JSON and a warning says the comments were dropped.
+
+A plain JSON file (no comments, no trailing commas) is written exactly as before.
+
 ## Advanced Usage
 
 ### Working with Array Variables in Shell Scripts
@@ -231,6 +269,7 @@ job). Locally: `json2vars parse matrix.json --summary` appends to `$GITHUB_STEP_
 
 - **Variable Size Limits**: GitHub Actions has limits on environment variable sizes
 - **JSON Parsing**: List variables are serialized as JSON strings, requiring `fromJson()` when used
+- **Comments**: the file may be JSONC (`//`, `/* */`, trailing commas) — see [Comments in the Matrix File](#comments-in-the-matrix-file-jsonc)
 - **Quote versions**: write `"3.10"`, not `3.10` - an unquoted version is a JSON number and `3.10` is read as `3.1`. A `::warning` is printed for every numeric version under `versions` ([details](../examples/troubleshooting.md#a-version-like-310-becomes-31))
 - **Naming Conflicts**: Avoid duplicate keys in your JSON as they may cause unpredictable behavior
 - **Debugging**: Use `--debug` flag with the script for verbose output when troubleshooting

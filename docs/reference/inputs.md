@@ -19,7 +19,7 @@ For detailed behavior and examples, follow the links in each section.
 
 | Input | Default | Meaning |
 |---|---|---|
-| `json-file` | `.github/json2vars-setter/matrix.json` | The matrix JSON to parse (and to update / generate, when those steps are on) |
+| `json-file` | `.github/json2vars-setter/matrix.json` | The matrix JSON to parse (and to update / generate, when those steps are on). JSONC (comments, trailing commas) is accepted, e.g. `matrix.jsonc`; updates keep the comments ([details](../features/json-to-variables.md#comments-in-the-matrix-file-jsonc)) |
 | `summary` | `true` | Show the outputs (`os`, `versions_*`, …) as a table in the job summary; `'false'` turns it off |
 
 ## Dynamic update — `update-matrix`

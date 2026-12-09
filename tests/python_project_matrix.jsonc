@@ -1,0 +1,21 @@
+// JSONC fixture: the same matrix as python_project_matrix.json, with comments and
+// trailing commas. Used by tests/test_jsonc_files.py and action_test.yml.
+{
+    /* Runner labels for the test matrix */
+    "os": [
+        "ubuntu-latest",
+        "windows-latest", // "//" inside a string below must survive
+        "macos-latest",
+    ],
+    "versions": {
+        "python": [
+            "3.10", // oldest supported
+            "3.11",
+            "3.12",
+            "3.13",
+            "3.14", // newest
+        ],
+    },
+    "ghpages_branch": "gh-gapes", /* trailing comma on the last member */
+    "docs_url": "https://example.com/a//b/*not-a-comment*/",
+}

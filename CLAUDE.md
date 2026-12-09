@@ -286,6 +286,25 @@ A pluggable architecture for fetching language versions from GitHub:
 - **`version/core/utils.py`** — Shared data classes (`VersionInfo`, `ReleaseInfo`) and helpers
 - **`version/fetchers/`** — Language-specific implementations (`python.py`, `nodejs.py`, `ruby.py`, `go.py`, `rust.py`, `php.py`, `dotnet.py`, `java.py`, `deno.py`, `bun.py`, `zig.py`, `elixir.py`, `dart.py`, `swift.py`, `julia.py`, `crystal.py`, `haskell.py`, `ocaml.py`, `kotlin.py`, `clang.py`, `gcc.py`, `flutter.py`). Most parse tags from the respective GitHub repository; `java.py`, `dart.py`, `swift.py`, and `flutter.py` are exceptions — they override `fetch_versions` to query the Adoptium API, the Dart release archive, the swift.org install API, and the Flutter release manifest JSON respectively (see `docs/reference/version-sources.md`). `flutter.py` filters the manifest's `stable`-channel `X.Y.Z` versions and uses the previous distinct `major.minor` line for `stable` (Flutter ≠ Dart: it bundles its own Dart SDK and is a separate language). `julia.py`, `crystal.py`, `haskell.py`, `ocaml.py`, and `gcc.py` read GitHub tags but override `_get_github_tags` to sort by semantic version first, because the JuliaLang/julia, crystal-lang/crystal, ghc/ghc, ocaml/ocaml, and gcc-mirror/gcc tag APIs are not reliably newest-first (`crystal.py` also accepts both the `vX.Y.Z` and prefix-less `X.Y.Z` tag forms; `haskell.py` parses `ghc-X.Y.Z-release` tags; `ocaml.py` excludes `-beta`/`-alpha` and ancient `csl-*` tags). `kotlin.py` (JetBrains/kotlin) is a plain GitHub-tags fetcher like `ruby.py`/`go.py` — its tags are already newest-first, so it needs no sort override; stable means a bare `vX.Y.Z` tag (an anchored regex rejects `-RC`/`-Beta`/`-M` pre-releases). `clang.py` (llvm/llvm-project) is also a plain GitHub-tags fetcher (newest-first, no sort override): stable is an anchored `llvmorg-X.Y.Z` tag (rejecting `-rcN` and the dev-cycle `llvmorg-NN-init` tags), and it overrides `_get_stability_criteria` to treat `stable` as the previous distinct `major.minor` *line* (LLVM bumps the major ~yearly with the minor almost always `1`, so "previous minor" is not meaningful). `gcc.py` (gcc-mirror/gcc) is a sorted-tags fetcher (filters `releases/gcc-X.Y.Z`, excluding interleaved `libgcj-*`/`libf2c-*`/`vendors/*`/`basepoints/*` tags, then semver-sorts); GCC's release **series is the major** (15.1.0/15.2.0/15.3.0 are all "GCC 15"), so its `_get_stability_criteria` makes `stable` the newest release of the previous **major** (not previous minor)
 
+### JSONC matrix files (`json2vars_setter/jsonc.py`, issue #784)
+
+The matrix file may contain `//` / `/* */` comments and trailing commas. **Every reader
+of a user's matrix JSON goes through `jsonc.loads`** (`github_output`, incl. the
+numeric-version warning; `matrix_update.load_json_file`; the `use-cache` template's
+existing file) and **every writer through `jsonc.render(data, original_text)`**
+(`matrix_update.save_json_file`, `generate_version_template`). `strip_comments` blanks
+comments / trailing commas to spaces so offsets stay valid; `render` re-serializes plain
+JSON exactly as before (no diff churn) and, for JSONC, splices only the changed values
+into the original text and inserts new keys after the last member. It returns
+`comments_dropped=True` (callers log a warning) when that isn't possible: a key removed,
+an empty object to insert into, or unparsable text. A comment *inside* a replaced value
+is lost by design. `generate_version_template` keeps unknown top-level keys of the
+existing file (it used to drop them, which also forced a JSONC rewrite). Tests:
+`tests/test_jsonc.py` (unit), `tests/test_jsonc_files.py` (the real fixture
+`tests/python_project_matrix.jsonc` through all three stages), and `action_test.yml`
+(parse + update-matrix on a `.jsonc` via `uses: ./`). The version **cache** file is
+written by the tool only and stays plain JSON.
+
 ### OS-aware compatibility (`json2vars_setter/compat/`)
 
 Answers *"is language version X installable on runner label Y?"* (epic #739; phase 1 is

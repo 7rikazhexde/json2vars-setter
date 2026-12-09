@@ -36,6 +36,7 @@ By centralizing your configuration in JSON files, you gain the ability to easily
 - **OS-Aware Matrices**: Optionally check every OS × version combination when generating or updating the matrix (`compat-policy`), and resolve `*-latest` runner labels at run time (`os-resolution`), so a moving `*-latest` runner doesn't break CI
 - **Support for Multiple Languages**: Compatible with Python, Ruby, Node.js, Go, Rust, PHP, .NET (C#), Java, Deno, Bun, Zig, Elixir, Dart, Swift, Julia, Crystal, Haskell, OCaml, Kotlin, Flutter, and the Clang/LLVM and GCC C++ compilers
 - **Flexible Configuration**: Maintain a single source of truth for your matrix testing environments
+- **Comments Allowed (JSONC)**: Explain your matrix with `//` / `/* */` comments and trailing commas (e.g. `matrix.jsonc`); `update-matrix` / `use-cache` keep the comments when they rewrite the file ([details](features/json-to-variables.md#comments-in-the-matrix-file-jsonc))
 
 ## Supported Matrix Components
 

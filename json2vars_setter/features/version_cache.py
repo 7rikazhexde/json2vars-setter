@@ -13,6 +13,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import DefaultDict, Dict, List, Optional, Set, Tuple, cast
 
+from json2vars_setter import jsonc
 from json2vars_setter.compat.policy import (
     CompatPolicy,
     CompatReport,
@@ -488,14 +489,20 @@ def generate_version_template(
 
     if existing_file and existing_file.exists():
         try:
-            with open(existing_file, "r") as f:
-                existing_data = json.load(f)
+            with open(existing_file, "r", encoding="utf-8") as f:
+                # JSONC: comments and trailing commas are accepted
+                existing_data = cast(JsonObject, jsonc.loads(f.read()))
 
             # Preserve existing os and ghpages_branch if present
             if "os" in existing_data:
                 template["os"] = existing_data["os"]
             if "ghpages_branch" in existing_data:
                 template["ghpages_branch"] = existing_data["ghpages_branch"]
+            # Keep any other top-level key the user added (it used to be dropped,
+            # which also cost a JSONC file all its comments on rewrite)
+            for key, value in existing_data.items():
+                if key not in template:
+                    template[key] = value
 
             # Save the order of languages in the existing template
             if "versions" in existing_data:
@@ -622,15 +629,17 @@ def generate_version_template(
     # Write template to file
     output_file.parent.mkdir(parents=True, exist_ok=True)
 
-    # Convert to JSON with indentation
-    json_content = json.dumps(template, indent=4)
-
-    # Ensure the content ends with exactly one newline
-    if not json_content.endswith("\n"):
-        json_content += "\n"
+    # Keep JSONC comments of an existing file: only the changed values are rewritten
+    original = output_file.read_text(encoding="utf-8") if output_file.exists() else None
+    json_content, dropped = jsonc.render(template, original)
+    if dropped:
+        logger.warning(
+            f"{output_file}: comments could not be kept for this change "
+            "(a key was removed); the file was rewritten as plain JSON"
+        )
 
     # Write to file
-    with open(output_file, "w") as f:
+    with open(output_file, "w", encoding="utf-8") as f:
         f.write(json_content)
 
     logger.info(f"Version template written to {output_file}")
