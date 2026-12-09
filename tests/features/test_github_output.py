@@ -2,6 +2,7 @@ import json
 import os
 import platform
 import subprocess
+import sys
 from pathlib import Path
 from typing import Dict, List
 
@@ -207,11 +208,14 @@ def test_main_execution_with_project_matrix_json(
     github_output_file = tmp_path / "GITHUB_OUTPUT"
     monkeypatch.setenv("GITHUB_OUTPUT", str(github_output_file))
 
-    # Script Execution
+    # Run it the way action.yml does (python -m), with the interpreter running
+    # the tests: a bare "python" is missing on macOS unless a venv is on PATH,
+    # and running the file by path cannot import the json2vars_setter package.
     result = subprocess.run(
         [
-            "python",
-            "json2vars_setter/features/github_output.py",
+            sys.executable,
+            "-m",
+            "json2vars_setter.features.github_output",
             MATRIX_JSON_PATH,
             "--debug",
         ],
