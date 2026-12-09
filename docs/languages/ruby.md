@@ -53,7 +53,7 @@ _Cache last updated: 2026-12-03T04:50:33.814815._
 
 ```yaml
 - name: Set up Ruby
-  uses: ruby/setup-ruby@v1.346.0
+  uses: ruby/setup-ruby@v1.348.0
   with:
     ruby-version: ${{ matrix.ruby-version }}
     bundler-cache: true
