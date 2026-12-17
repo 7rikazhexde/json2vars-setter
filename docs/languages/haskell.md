@@ -52,7 +52,7 @@ _Cache last updated: 2026-12-03T04:50:39.706199._
 
 ```yaml
 - name: Set up Haskell
-  uses: haskell-actions/setup@v2.12.1
+  uses: haskell-actions/setup@v2.13.0
   with:
     ghc-version: ${{ matrix.ghc-version }}
 ```
