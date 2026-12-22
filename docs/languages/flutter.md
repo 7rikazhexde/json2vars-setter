@@ -52,7 +52,7 @@ _Cache last updated: 2026-12-03T04:50:43.542728._
 
 ```yaml
 - name: Set up Flutter ${{ matrix.flutter-version }}
-  uses: subosito/flutter-action@v2.23.0
+  uses: subosito/flutter-action@v2.24.0
   with:
     flutter-version: ${{ matrix.flutter-version }}
     channel: stable
