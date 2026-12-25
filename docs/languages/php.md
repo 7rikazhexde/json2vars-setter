@@ -53,7 +53,7 @@ _Cache last updated: 2026-12-03T04:50:35.388396._
 
 ```yaml
 - name: Set up PHP
-  uses: shivammathur/setup-php@2.40.0
+  uses: shivammathur/setup-php@2.41.0
   with:
     php-version: ${{ matrix.php-version }}
     tools: composer

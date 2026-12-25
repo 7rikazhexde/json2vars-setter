@@ -52,7 +52,7 @@ _Cache last updated: 2026-12-03T04:50:37.115968._
 
 ```yaml
 - name: Set up Dart
-  uses: dart-lang/setup-dart@v1.8.2
+  uses: dart-lang/setup-dart@v1.9.0
   with:
     sdk: ${{ matrix.dart-version }}
 ```
